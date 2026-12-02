@@ -23,7 +23,7 @@ create policy shanhai_scores_add on public.shanhai_scores for insert to anon,aut
   ending_type in ('good','normal') and clear_time_ms between 1 and 86400000 and clues_collected between 0 and 3
 );
 
--- 成功榜保留最快15筆；普通榜依線索達成率優先、同達成率再比時間，保留15筆（總上限30），資料庫強制執行。
+-- 成功榜及普通榜均以首次推理正確度、線索完成數優先排序，通關時間僅作同分比較；每榜最多15筆。
 -- 在新增前以交易鎖序列化寫入，避免多人同時送出時超過上限。
 create or replace function public.shanhai_before_score_insert()
 returns trigger language plpgsql security definer set search_path = pg_catalog as $fn$
@@ -38,7 +38,14 @@ returns trigger language plpgsql security definer set search_path = pg_catalog a
 begin
   delete from public.shanhai_scores as scores using (
     select run_id, row_number() over (
-      partition by ending_type order by case when ending_type = 'normal' then clues_collected end desc nulls last, clear_time_ms asc, created_at asc, run_id asc
+      partition by ending_type
+      order by
+        coalesce(substring(run_id from '^perfect-acc([0-3])-')::integer,
+                 substring(run_id from '^acc([0-3])-')::integer, -1) desc,
+        clues_collected desc,
+        clear_time_ms asc,
+        created_at asc,
+        run_id asc
     ) as rn from public.shanhai_scores
   ) as ranked where scores.run_id=ranked.run_id and ranked.rn>15;
   return null;
