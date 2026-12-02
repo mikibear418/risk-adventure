@@ -19,12 +19,12 @@ function rescue(s){s.pendingEnding=canPerfect(s)?'perfect':s.clues.length===3?'g
 // 首次推理正確度：只有首次提交完整假設＋證據就正確，才算一關。
 function accuracyPoints(s){return ['school','mountain','sea'].filter(scene=>s.clues.includes(scene)&&s.attempts[scene]===1).length;}
 function score(s,date=new Date()){
- if(!['perfect','good','normal'].includes(s.ending))return null;
+ if(!['perfect','good','normal','bad','stop'].includes(s.ending))return null;
  const points=accuracyPoints(s);
  // 既有 Supabase schema 未含正確度欄位；以唯一回合 ID 附帶版本化成績，
  // 避免額外欄位導致 INSERT HTTP 400，並保留先前完美徽章相容性。
- const runId=(s.ending==='perfect'?'perfect-':'')+'acc'+points+'-'+String(s.runId);
- return {run_id:runId,player_name:s.name,character_name:D.characters.find(x=>x.id===s.character).name,ending_type:s.ending==='perfect'?'good':s.ending,clear_time_ms:Math.max(1,Math.round(s.elapsedMs)),clues_collected:s.clues.length,created_at:date.toISOString()};
+ const runId=(s.ending==='perfect'?'perfect-':s.ending==='bad'?'bad-':s.ending==='stop'?'stop-':'')+'acc'+points+'-'+String(s.runId);
+ return {run_id:runId,player_name:s.name,character_name:D.characters.find(x=>x.id===s.character).name,ending_type:s.ending==='perfect'?'good':['bad','stop'].includes(s.ending)?'failed':s.ending,clear_time_ms:Math.max(1,Math.round(s.elapsedMs)),clues_collected:s.clues.length,created_at:date.toISOString()};
 }
 function format(ms){const t=Math.max(0,ms)/1000;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')+'.'+Math.floor(t*10)%10;}
 function canStand(scene,x,y){return x>=40&&x<=920&&y>=295&&y<=505&&!D.scenes[scene].blocks.some(([a,b,w,h])=>x>a-12&&x<a+w+12&&y>b-5&&y<b+h+8);}
