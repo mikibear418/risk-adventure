@@ -20,3 +20,34 @@ test('格式錯誤與 RLS/表格錯誤必須明確失敗，不能偽裝空榜',a
 test('逾時會中止且保留本機與待傳紀錄',async()=>{const c=setup((u,o)=>new Promise((_,reject)=>o.signal.addEventListener('abort',()=>reject({name:'AbortError'}))));c.setTimeout=fn=>setTimeout(fn,5);const b=new c.api.Board({supabaseUrl:'https://demo.supabase.co',supabaseKey:'public-key'});await assert.rejects(b.save(r()),/連線逾時/);assert.equal((await b.list()).length,1);assert.equal(b.pending().length,1);});
 
 test('寫入成功但 RLS 隱藏成績時，不能誤稱未入前15名',async()=>{const c=setup(async()=>({ok:true,json:async()=>[]})),b=new c.api.Board({supabaseUrl:'https://demo.supabase.co',supabaseKey:'public-key'});await assert.rejects(b.save(r()),/RLS 權限/);assert.equal(b.pending().length,1);assert.equal((await b.list()).length,1);});
+
+test('普通結局以完成率先排，再比較時間；成功結局只看時間',async()=>{
+ const c=setup(),b=new c.api.Board({});
+ const make=(id,clues,ms,type='normal')=>({...r(id,ms),ending_type:type,clues_collected:clues});
+ await b.save(make('normal-1clue-fast',1,1000));
+ await b.save(make('normal-2clue-slow',2,90000));
+ await b.save(make('normal-2clue-fast',2,30000));
+ const normal=await b.list('local','normal');
+ assert.deepEqual(Array.from(normal,x=>x.run_id),['normal-2clue-fast','normal-2clue-slow','normal-1clue-fast']);
+ await b.save(make('good-slower',3,90000,'good'));
+ await b.save(make('good-faster',3,1000,'good'));
+ const good=await b.list('local','good');
+ assert.deepEqual(Array.from(good,x=>x.run_id),['good-faster','good-slower']);
+});
+test('普通榜只保存最高達成率的15筆，低達成率快時間不能擠掉高達成率',async()=>{
+ const c=setup(),b=new c.api.Board({});
+ for(let i=0;i<15;i++)await b.save({...r('normal-high-'+i,10000+i*1000),ending_type:'normal',clues_collected:2});
+ await b.save({...r('normal-low-speedy',500),ending_type:'normal',clues_collected:1});
+ const rows=await b.list('local','normal');
+ assert.equal(rows.length,15);
+ assert.ok(rows.every(x=>x.clues_collected===2));
+});
+test('普通共用榜採線索降序及時間升序查詢',async()=>{
+ const urls=[];
+ const c=setup(async(url)=>{urls.push(url);return {ok:true,json:async()=>[]}});
+ const b=new c.api.Board({supabaseUrl:'https://demo.supabase.co',supabaseKey:'public-key'});
+ await b.list('cloud','normal');
+ assert.match(urls[0],/order=clues_collected.desc,clear_time_ms.asc/);
+ await b.list('cloud','good');
+ assert.match(urls[1],/order=clear_time_ms.asc/);
+});
