@@ -16,8 +16,33 @@ await page.locator('#close-modal').click();await start();for(const [scene,clue,e
 await page.locator('#again').click();await start();await page.evaluate(()=>{E.rescue(state);enterScene('station');});await object('commander');mode='denied';await choice();await page.waitForFunction(()=>document.querySelector('#save-status').textContent.includes('HTTP 403'));assert.equal(await page.locator('#submit-score').isEnabled(),true);const pendingBefore=await page.evaluate(()=>board.pending()[0]);await page.reload();mode='offline';await page.locator('#rank').click();await page.waitForFunction(()=>document.querySelector('#rank-status').textContent.includes('本機備援'));await page.locator('#type-tab').click();await page.waitForFunction(()=>document.querySelectorAll('#rank-table tbody tr').length===1);assert.match(await page.locator('#rank-status').innerText(),/並非共用排名/);mode='ok';await page.locator('#retry-pending').click();await page.waitForFunction(()=>document.querySelector('#rank-status').textContent.includes('待傳 0'));assert.equal(posted.filter(r=>r.run_id===pendingBefore.run_id).length,1);assert.equal(posted.find(r=>r.run_id===pendingBefore.run_id).created_at,pendingBefore.created_at);passed.push('普通結局、403與離線備援、重載後待傳重試、固定時間與去重');
 mode='malformed';await page.locator('#refresh-ranks').click();await page.waitForFunction(()=>document.querySelector('#rank-status').textContent.includes('格式錯誤'));assert.equal(await page.locator('#rank-table tbody tr').count(),1);passed.push('錯誤 JSON 回應仍顯示本機備援');
 mode='slow';await page.locator('#refresh-ranks').click();await page.locator('#close-modal').click();await page.locator('#help').click();await page.waitForTimeout(350);assert.equal(await page.locator('#modal-title').innerText(),'冒險操作手冊');await page.locator('#close-modal').click();passed.push('慢速讀榜完成後不覆蓋已關閉視窗或教學');
-mode='ok';await page.locator('#rank').click();await page.waitForFunction(()=>document.querySelectorAll('#rank-table tbody tr').length>0);for(const width of [320,390]){await page.setViewportSize({width,height:844});const sizes=await page.evaluate(()=>({page:document.documentElement.scrollWidth,view:innerWidth,dialog:document.querySelector('#modal').getBoundingClientRect().width,wrap:document.querySelector('#rank-table').clientWidth,table:document.querySelector('#rank-table table').scrollWidth}));assert.ok(sizes.page<=width,JSON.stringify(sizes));assert.ok(sizes.dialog<=width);assert.ok(sizes.table>sizes.wrap);}
-fs.mkdirSync(path.join(root,'verification'),{recursive:true});await page.screenshot({path:path.join(root,'verification/mobile-leaderboard.png')});passed.push('320/390px 手機視窗、控制鈕換行、表格內橫向捲動');
+mode='ok';await page.locator('#rank').click();await page.waitForFunction(()=>document.querySelectorAll('#rank-table tbody tr').length>0);// 排行榜改為手機直式卡片；同時檢查完美結局徽章在兩種版型的可見性。
+const special=fixture('perfect-test-visible-001',18000,'山海守望者');
+await page.evaluate(row=>{rankType='good';document.querySelector('#rank-table').innerHTML=rankTable([row]);},special);
+assert.equal(await page.locator('#rank-table .rank-desktop .perfect-rank-badge').count(),1);
+assert.equal(await page.locator('#rank-table .rank-mobile .perfect-rank-badge').count(),1);
+for(const width of [1280,390,320]){
+ await page.setViewportSize({width,height:844});
+ const sizes=await page.evaluate(()=>({
+  page:document.documentElement.scrollWidth,view:innerWidth,
+  dialog:document.querySelector('#modal').getBoundingClientRect().width,
+  wrap:document.querySelector('#rank-table').clientWidth,
+  cards:document.querySelector('#rank-table .rank-mobile').getBoundingClientRect().width,
+  badgeVisible:[...document.querySelectorAll('#rank-table .perfect-rank-badge')].filter(el=>el.getClientRects().length>0).length,
+  mobileVisible:getComputedStyle(document.querySelector('#rank-table .rank-mobile')).display!=='none',
+  tableVisible:getComputedStyle(document.querySelector('#rank-table .rank-desktop')).display!=='none',
+  cardBorder:getComputedStyle(document.querySelector('#rank-table .rank-card.perfect-rank-row')).borderTopColor
+ }));
+ assert.ok(sizes.page<=width,JSON.stringify(sizes));
+ assert.ok(sizes.dialog<=width,JSON.stringify(sizes));
+ assert.equal(sizes.badgeVisible,1,JSON.stringify(sizes));
+ assert.equal(sizes.mobileVisible,width<=650,JSON.stringify(sizes));
+ assert.equal(sizes.tableVisible,width>650,JSON.stringify(sizes));
+ if(width<=650)assert.ok(sizes.cards<=sizes.wrap,JSON.stringify(sizes));
+}
+await page.setViewportSize({width:390,height:844});
+fs.mkdirSync(path.join(root,'verification'),{recursive:true});await page.screenshot({path:path.join(root,'verification/mobile-leaderboard.png')});
+passed.push('1280/390/320px 排行榜可見、手機卡片無溢出、完美結局金色徽章');
 await page.locator('#close-modal').click();await load();await start();const before=posted.length;await page.evaluate(()=>finish('bad'));await page.waitForTimeout(50);assert.equal(posted.length,before);assert.equal(await page.locator('#submit-score').isVisible(),false);await page.locator('#again').click();await start();await page.evaluate(()=>finish('stop'));assert.equal(await page.locator('#submit-score').isVisible(),false);passed.push('失敗與中止結局不送榜');
 const isolated=await browser.newContext();const p=await isolated.newPage();p.on('pageerror',e=>errors.push(e.message));await isolated.route('**/config.js*',r=>r.fulfill({status:200,contentType:'text/javascript',body:'/* configuration missing */'}));await p.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw Error('storage blocked');}}));await p.goto(base);await p.locator('#rank').click();await p.waitForFunction(()=>document.querySelector('#rank-status').textContent.includes('本機榜'));await p.locator('#close-modal').click();await p.evaluate(()=>{state=E.create('無儲存測試','soma',0);state.runId='browser-storage-test';state.clues=['school'];finish('normal');});await p.waitForFunction(()=>document.querySelector('#save-status').textContent.includes('僅暫存'));await p.locator('#rank').click();await p.waitForFunction(()=>document.querySelector('#rank-status').textContent.includes('本機榜'));await p.locator('#type-tab').click();await p.waitForFunction(()=>document.querySelector('#rank-table').textContent.includes('無儲存測試'));passed.push('缺少設定、localStorage 被封鎖仍能初始化、儲存與讀榜');
 assert.deepEqual(errors,[]);console.log(JSON.stringify({passed,pageErrors:errors},null,2));fs.writeFileSync(path.join(root,'verification/browser-results.json'),JSON.stringify({passed,pageErrors:errors},null,2)+'\n');
