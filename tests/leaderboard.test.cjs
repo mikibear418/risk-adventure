@@ -77,3 +77,31 @@ test('同正確度時線索先於時間，同線索才依時間決定',async()=>
  assert.deepEqual(Array.from(await b.list('local','normal'),x=>x.run_id),
  ['acc1-normal-moreclue-fast','acc1-normal-moreclue-slow','acc1-normal-lessclue-fast']);
 });
+
+test('死亡風險／中止記錄分榜，與成功、普通分榜各自保留15名',async()=>{
+ const c=setup(),b=new c.api.Board({});
+ const failure=(type,id,ms)=>({...r(type+'-acc1-'+id,ms),ending_type:'failed',clues_collected:1});
+ await b.save(failure('bad','danger-0001',18000));
+ await b.save(failure('stop','energy-0002',5000));
+ const failed=await b.list('local','failed');
+ assert.equal(failed.length,2);
+ assert.ok(failed.some(x=>x.run_id.startsWith('bad-')));
+ assert.ok(failed.some(x=>x.run_id.startsWith('stop-')));
+ assert.equal((await b.list('local','good')).length,0);
+ assert.equal((await b.list('local','normal')).length,0);
+});
+test('第三榜仍是風險推理正確度和線索優先，不鼓勵以快速失敗衝排名',async()=>{
+ const c=setup(),b=new c.api.Board({});
+ for(const [id,accuracy,clues,ms] of [['bad-high',2,2,120000],['bad-low',0,3,1000],['stop-mid',1,2,3000]]){
+  await b.save({...r((id.startsWith('bad')?'bad-':'stop-')+'acc'+accuracy+'-'+id,ms),ending_type:'failed',clues_collected:clues});
+ }
+ const rank=await b.list('local','failed');
+ assert.deepEqual(Array.from(rank,x=>c.api.accuracyPoints(x)),[2,1,0]);
+});
+test('第三榜雲端查詢使用 failed 類型，不會修改原分榜',async()=>{
+ const urls=[];
+ const c=setup(async url=>{urls.push(url);return {ok:true,json:async()=>[]}});
+ const b=new c.api.Board({supabaseUrl:'https://demo.supabase.co',supabaseKey:'test-key'});
+ await b.list('cloud','failed');
+ assert.ok(urls[0].includes('ending_type=eq.failed'));
+});
