@@ -9,3 +9,28 @@
 .rank-tabs{flex-wrap:wrap}.table-wrap{max-width:100%;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}.table-wrap:focus-visible{outline:2px solid var(--gold)}.rank-status,#save-status{overflow-wrap:anywhere}#rank-table td:nth-child(4){font-variant-numeric:tabular-nums}dialog{max-width:95vw}dialog .modal-head{gap:10px}dialog .modal-head h2{min-width:0}@media(max-width:450px){dialog{padding:14px}.modal-head h2{font-size:21px}.rank-tabs{gap:6px}.rank-tabs button{padding:9px 11px;font-size:13px;min-height:44px}.table-wrap table{min-width:540px}}
 
 #rank-table caption{text-align:left;white-space:normal;caption-side:bottom;padding-top:8px}
+
+/* v3.4 手機排行榜：改用可讀的直式卡片，避免六欄表格在窄螢幕被裁切 */
+.rank-mobile{display:none}
+.rank-empty{padding:20px;border:1px dashed #668a8f;border-radius:12px;background:#234653;color:#f4e6bf}
+.rank-empty p{margin:8px 0 0;color:#c6d9d9;font-size:13px;overflow-wrap:anywhere}
+#rank-table{min-width:0;width:100%}
+#rank-table .rank-desktop{width:100%}
+#rank-table .rank-card{min-width:0;border:1px solid #64858b;background:linear-gradient(135deg,#264d59,#183745);border-radius:12px;padding:13px 14px}
+#rank-table .rank-card-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#rank-table .rank-place{flex:0 0 auto;min-width:47px;text-align:center;color:#1b3840;background:#f1d396;border-radius:999px;font-weight:800;padding:4px 8px}
+#rank-table .rank-player{font-size:16px;color:#fff4d9;overflow-wrap:anywhere;flex:1 1 90px;min-width:0}
+#rank-table .rank-time{font-variant-numeric:tabular-nums;color:#f8d997;font-size:17px;font-weight:800;white-space:nowrap}
+#rank-table .rank-card-meta{display:flex;flex-wrap:wrap;column-gap:14px;row-gap:3px;color:#c3d6d7;font-size:12px;margin-top:9px;overflow-wrap:anywhere}
+@media(max-width:650px){
+ dialog{box-sizing:border-box;width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 24px);max-height:min(90dvh,850px);margin:auto;padding:14px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+ dialog .modal-head{position:sticky;top:-14px;background:#183744;z-index:2;padding-top:7px}
+ .rank-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .rank-tabs button{min-width:0;width:100%;font-size:13px;padding:10px 6px;white-space:normal;min-height:44px}
+ .table-wrap{max-width:100%;overflow-x:hidden}
+ #rank-table .rank-desktop{display:none}
+ #rank-table .rank-mobile{display:grid;gap:10px}
+ #rank-table .rank-card{display:block}
+ .rank-status{line-height:1.6;font-size:13px;overflow-wrap:anywhere}
+}
+@media(max-width:350px){#rank-table .rank-time{font-size:15px}.rank-card-meta{font-size:11px}}
