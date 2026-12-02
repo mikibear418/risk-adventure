@@ -55,7 +55,7 @@ await page.locator('#again').click();await start();await page.evaluate(()=>finis
 await page.waitForFunction(()=>document.querySelector('#save-status').textContent.includes('登錄共用榜'));
 assert.equal(posted.length,before+2);assert.equal(posted.at(-1).ending_type,'failed');
 assert.ok(posted.at(-1).run_id.startsWith('stop-'));
-await page.locator('#rank').click();await page.locator('#type-tab').click();await page.locator('#type-tab').click();
+await page.locator('#rank').click();await page.locator('#failed-tab').click();
 await page.waitForFunction(()=>document.querySelector('#rank-table').textContent.includes('危險冒進')&&document.querySelector('#rank-table').textContent.includes('體力耗盡／中止'));
 await page.locator('#close-modal').click();
 passed.push('危險失敗／體力中止自動入第三榜、故事分類在手機與桌面可辨識');
