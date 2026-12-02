@@ -1,7 +1,7 @@
 (function(g){
 const D=typeof module!=='undefined'?require('./data.js'):g.GameData;
 const clueNames={school:'官方天氣與潮汐紀錄',mountain:'標示步道與返回方向',sea:'學生姓名與洞口位置'};
-function create(name,character,now=0){return {name:String(name).trim().slice(0,12)||'旅人',character,scene:'school',energy:80,clues:[],notes:[],met:[],skillScenes:[],observed:[],attempts:{},startedAt:now,elapsedMs:0,ending:null,pendingEnding:null,speedUntil:0,lightUntil:0,saved:false};}
+function create(name,character,now=0){return {name:String(name).trim().slice(0,12)||'旅人',character,scene:'school',energy:80,clues:[],notes:[],met:[],skillScenes:[],observed:[],attempts:{},npcQuizAttempts:{},npcQuizSolved:[],startedAt:now,elapsedMs:0,ending:null,pendingEnding:null,speedUntil:0,lightUntil:0,saved:false};}
 function collect(s,scene){if(!s.clues.includes(scene)){s.clues.push(scene);s.notes.push(clueNames[scene]);s.energy=Math.max(0,s.energy-2);return true;}return false;}
 function enter(s,scene){if(s.ending||!D.scenes[scene])return false;s.scene=scene;return true;}
 function useSkill(s,now=0){if(s.ending||s.skillScenes.includes(s.scene))return false;s.skillScenes.push(s.scene);const c=D.characters.find(x=>x.id===s.character);const amount=[6,5,12,25,8,18,10,15,18,8][c.sprite];s.energy=Math.min(100,s.energy+amount);if(c.sprite===1)s.speedUntil=now+20000;if(c.sprite===9)s.lightUntil=now+25000;return c.skill+'：'+D.scenes[s.scene].hint;}
@@ -32,7 +32,26 @@ function canStand(scene,x,y){return x>=40&&x<=920&&y>=295&&y<=505&&!D.scenes[sce
 function observe(s,scene){if(!D.mysteries[scene]||s.ending)return false;if(!s.observed.includes(scene)){s.observed.push(scene);s.notes.push(D.mysteries[scene].title+'：'+D.mysteries[scene].observation);}return true;}
 function canReason(s,scene){const q=D.mysteries[scene];return !!(q&&s.observed.includes(scene)&&q.witnesses.every(id=>s.met.includes(id)));}
 function deduce(s,scene,hypothesis,support){const q=D.mysteries[scene];if(s.ending||!q)return 'invalid';if(s.clues.includes(scene))return 'already';if(!canReason(s,scene))return 'missing';if(!q.hypotheses.some(x=>x.id===hypothesis)||!q.supports.some(x=>x.id===support))return 'invalid';s.attempts[scene]=(s.attempts[scene]||0)+1;if(hypothesis!==q.answer||support!==q.support){s.energy=Math.max(0,s.energy-2);return 'retry';}collect(s,scene);s.notes.push(q.note);return 'solved';}
+function solveNpcRisk(s,id,choiceId){
+ const npc=D.people[id],q=npc?.riskQuiz;
+ if(s.ending||!q)return {status:'invalid'};
+ const option=q.options.find(x=>x.id===choiceId);
+ if(!option)return {status:'invalid'};
+ if(s.npcQuizSolved?.includes(id))return {status:'already',feedback:q.hint};
+ s.npcQuizAttempts=s.npcQuizAttempts||{};
+ s.npcQuizSolved=s.npcQuizSolved||[];
+ s.npcQuizAttempts[id]=(s.npcQuizAttempts[id]||0)+1;
+ if(choiceId!==q.answer){
+   s.energy=Math.max(0,s.energy-10);
+   s.notes.push(npc.name+'｜風險推理再查證：'+option.feedback);
+   return {status:'wrong',feedback:option.feedback,energy:s.energy,loss:10,attempt:s.npcQuizAttempts[id]};
+ }
+ s.npcQuizSolved.push(id);
+ if(!s.met.includes(id))s.met.push(id);
+ s.notes.push(npc.name+'｜風險推理通過：'+option.feedback+' 提示：'+q.hint);
+ return {status:'correct',feedback:option.feedback,hint:q.hint,attempt:s.npcQuizAttempts[id]};
+}
 function order(s,items,salt=''){let hash=0;for(const ch of (s.runId||s.name)+salt)hash=(hash*31+ch.charCodeAt(0))>>>0;const offset=hash%items.length,rows=items.slice(offset).concat(items.slice(0,offset));return hash&4?rows.reverse():rows;}
 
-const api={create,observe,canReason,deduce,order,collect,enter,useSkill,drain,finish,rescue,canPerfect,accuracyPoints,PERFECT_REQUIRED_NPCS,PERFECT_MIN_ENERGY,score,format,canStand};if(typeof module!=='undefined')module.exports=api;else g.GameEngine=api;
+const api={create,observe,canReason,deduce,order,collect,enter,useSkill,drain,finish,rescue,canPerfect,accuracyPoints,solveNpcRisk,PERFECT_REQUIRED_NPCS,PERFECT_MIN_ENERGY,score,format,canStand};if(typeof module!=='undefined')module.exports=api;else g.GameEngine=api;
 })(typeof window!=='undefined'?window:globalThis);
