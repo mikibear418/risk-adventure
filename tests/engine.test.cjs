@@ -7,3 +7,31 @@ test('速度與夜視技能有效期',()=>{let s=E.create('a','subaru');E.useSki
 test('角色被動節省體力，耗盡不低於0',()=>{const a=E.create('a','soma'),b=E.create('b','nagi');E.drain(a,10);E.drain(b,10);assert.ok(b.energy>a.energy);E.drain(a,10000);assert.equal(a.energy,0);});
 test('碰撞與地圖邊界',()=>{for(const id of Object.keys(D.scenes)){assert.equal(E.canStand(id,120,480),true);assert.equal(E.canStand(id,-20,480),false);assert.equal(E.canStand(id,120,100),false);for(const [x,y,w,h]of D.scenes[id].blocks)assert.equal(E.canStand(id,x+w/2,y+h/2),false);}});
 test('每個NPC與物件皆可由出生點到達互動範圍',()=>{for(const [id,s]of Object.entries(D.scenes)){const q=[[120,500]],seen=new Set(['120,500']);for(let i=0;i<q.length;i++){const [x,y]=q[i];for(const [dx,dy]of [[20,0],[-20,0],[0,20],[0,-20]]){const nx=x+dx,ny=y+dy,k=nx+','+ny;if(!seen.has(k)&&E.canStand(id,nx,ny)){seen.add(k);q.push([nx,ny]);}}}for(const e of [...s.npcs.map(n=>[n[0],n[1],n[2]]),...s.objects.map(o=>[o[0],o[2],o[3]])])assert.ok(q.some(([x,y])=>Math.hypot(x-e[1],y-e[2])<85),id+':'+e[0]);}});
+
+test('隱藏完美結局：完整查證、關鍵證人、三次零失誤推理與足夠體力',()=>{
+ const s=E.create('山海守望者','soma',100);
+ for(const scene of ['school','mountain','sea']) {
+   E.enter(s,scene);E.collect(s,scene);s.observed.push(scene);s.attempts[scene]=1;
+ }
+ s.met.push('guard','guide','captain');s.energy=35;
+ assert.equal(E.canPerfect(s),true);
+ E.rescue(s);assert.equal(s.pendingEnding,'perfect');
+ E.finish(s,'perfect',50100);
+ const result=E.score(s);
+ assert.equal(result.ending_type,'good');assert.equal(result.clues_collected,3);
+ assert.equal(result.clear_time_ms,50000);
+});
+test('隱藏結局不能只靠蒐集三條線索；錯誤推理或體力不足回到一般成功',()=>{
+ for(const reason of ['wrong','low','missing']) {
+  const s=E.create('旅人','soma',0);
+  for(const scene of ['school','mountain','sea']) {
+   E.enter(s,scene);E.collect(s,scene);s.observed.push(scene);s.attempts[scene]=1;
+  }
+  s.met.push('guard','guide','captain');s.energy=55;
+  if(reason==='wrong')s.attempts.sea=2;
+  if(reason==='low')s.energy=34;
+  if(reason==='missing')s.met=s.met.filter(p=>p!=='guide');
+  assert.equal(E.canPerfect(s),false);
+  E.rescue(s);assert.equal(s.pendingEnding,'good');
+ }
+});
