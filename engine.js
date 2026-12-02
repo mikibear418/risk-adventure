@@ -16,7 +16,16 @@ function canPerfect(s){
     && s.energy>=PERFECT_MIN_ENERGY;
 }
 function rescue(s){s.pendingEnding=canPerfect(s)?'perfect':s.clues.length===3?'good':'normal';return enter(s,'station');}
-function score(s,date=new Date()){if(!['perfect','good','normal'].includes(s.ending))return null;return {run_id:s.ending==='perfect'?'perfect-'+String(s.runId):s.runId,player_name:s.name,character_name:D.characters.find(x=>x.id===s.character).name,ending_type:s.ending==='perfect'?'good':s.ending,clear_time_ms:Math.max(1,Math.round(s.elapsedMs)),clues_collected:s.clues.length,created_at:date.toISOString()};}
+// 首次推理正確度：只有首次提交完整假設＋證據就正確，才算一關。
+function accuracyPoints(s){return ['school','mountain','sea'].filter(scene=>s.clues.includes(scene)&&s.attempts[scene]===1).length;}
+function score(s,date=new Date()){
+ if(!['perfect','good','normal'].includes(s.ending))return null;
+ const points=accuracyPoints(s);
+ // 既有 Supabase schema 未含正確度欄位；以唯一回合 ID 附帶版本化成績，
+ // 避免額外欄位導致 INSERT HTTP 400，並保留先前完美徽章相容性。
+ const runId=(s.ending==='perfect'?'perfect-':'')+'acc'+points+'-'+String(s.runId);
+ return {run_id:runId,player_name:s.name,character_name:D.characters.find(x=>x.id===s.character).name,ending_type:s.ending==='perfect'?'good':s.ending,clear_time_ms:Math.max(1,Math.round(s.elapsedMs)),clues_collected:s.clues.length,created_at:date.toISOString()};
+}
 function format(ms){const t=Math.max(0,ms)/1000;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')+'.'+Math.floor(t*10)%10;}
 function canStand(scene,x,y){return x>=40&&x<=920&&y>=295&&y<=505&&!D.scenes[scene].blocks.some(([a,b,w,h])=>x>a-12&&x<a+w+12&&y>b-5&&y<b+h+8);}
 
@@ -25,5 +34,5 @@ function canReason(s,scene){const q=D.mysteries[scene];return !!(q&&s.observed.i
 function deduce(s,scene,hypothesis,support){const q=D.mysteries[scene];if(s.ending||!q)return 'invalid';if(s.clues.includes(scene))return 'already';if(!canReason(s,scene))return 'missing';if(!q.hypotheses.some(x=>x.id===hypothesis)||!q.supports.some(x=>x.id===support))return 'invalid';s.attempts[scene]=(s.attempts[scene]||0)+1;if(hypothesis!==q.answer||support!==q.support){s.energy=Math.max(0,s.energy-2);return 'retry';}collect(s,scene);s.notes.push(q.note);return 'solved';}
 function order(s,items,salt=''){let hash=0;for(const ch of (s.runId||s.name)+salt)hash=(hash*31+ch.charCodeAt(0))>>>0;const offset=hash%items.length,rows=items.slice(offset).concat(items.slice(0,offset));return hash&4?rows.reverse():rows;}
 
-const api={create,observe,canReason,deduce,order,collect,enter,useSkill,drain,finish,rescue,canPerfect,PERFECT_REQUIRED_NPCS,PERFECT_MIN_ENERGY,score,format,canStand};if(typeof module!=='undefined')module.exports=api;else g.GameEngine=api;
+const api={create,observe,canReason,deduce,order,collect,enter,useSkill,drain,finish,rescue,canPerfect,accuracyPoints,PERFECT_REQUIRED_NPCS,PERFECT_MIN_ENERGY,score,format,canStand};if(typeof module!=='undefined')module.exports=api;else g.GameEngine=api;
 })(typeof window!=='undefined'?window:globalThis);
