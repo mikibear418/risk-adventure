@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),D=require('../data.js'),E=require('../engine.js');
 test('完整三線索 → 專業救援 → 成功結局／計時固定',()=>{const s=E.create('小海','soma',100);for(const id of ['school','mountain','sea']){E.enter(s,id);E.collect(s,id);E.collect(s,id);}assert.equal(s.clues.length,3);assert.equal(s.notes.length,3);E.rescue(s);assert.equal(s.scene,'station');assert.equal(s.pendingEnding,'good');E.finish(s,s.pendingEnding,10100);assert.equal(s.elapsedMs,10000);assert.equal(E.finish(s,'bad',99999),false);assert.equal(E.score(s).ending_type,'good');assert.equal(E.format(10000),'00:10.0');});
 test('線索不足但通報 → 普通結局',()=>{const s=E.create('旅人','nagi',0);E.collect(s,'school');E.enter(s,'sea');E.rescue(s);assert.equal(s.pendingEnding,'normal');E.finish(s,'normal',5000);assert.equal(E.score(s).clues_collected,1);});
-test('失敗／冒險中止不得上成功排行榜',()=>{for(const type of ['bad','stop']){const s=E.create('旅人','mio',0);E.finish(s,type,60000);assert.equal(E.score(s),null);}});
+test('失敗／冒險中止進入獨立紀錄榜，不混入成功排行榜',()=>{for(const type of ['bad','stop']){const s=E.create('旅人','mio',0);s.runId='run-failure-'+type+'-123';E.finish(s,type,60000);const score=E.score(s);assert.equal(score.ending_type,'failed');assert.ok(score.run_id.startsWith(type+'-acc'));assert.equal(score.clues_collected,0);}});
 test('十角色技能皆有效，場景內限一次，換場景恢復',()=>{for(const c of D.characters){const s=E.create('旅人',c.id,0);s.energy=40;assert.ok(E.useSkill(s,100));assert.ok(s.energy>40);assert.equal(E.useSkill(s,200),false);E.enter(s,'mountain');assert.ok(E.useSkill(s,300));assert.ok(s.energy<=100);}});
 test('速度與夜視技能有效期',()=>{let s=E.create('a','subaru');E.useSkill(s,100);assert.equal(s.speedUntil,20100);s=E.create('a','genya');E.useSkill(s,200);assert.equal(s.lightUntil,25200);});
 test('角色被動節省體力，耗盡不低於0',()=>{const a=E.create('a','soma'),b=E.create('b','nagi');E.drain(a,10);E.drain(b,10);assert.ok(b.energy>a.energy);E.drain(a,10000);assert.equal(a.energy,0);});
@@ -112,4 +112,13 @@ test('答對七位關鍵 NPC 題目與三關證據推理後可保留完美結局
  s.energy=65;
  assert.equal(E.canPerfect(s),true);
  E.rescue(s);assert.equal(s.pendingEnding,'perfect');
+});
+
+test('途中耗盡體力中止也有獨立可辨識之排名資料',()=>{
+ const s=E.create('風險提醒','soma',0);s.runId='run-stop-by-energy-123';s.energy=0;
+ E.finish(s,'stop',37000);
+ const r=E.score(s);
+ assert.equal(r.ending_type,'failed');
+ assert.equal(r.clear_time_ms,37000);
+ assert.equal(r.run_id,'stop-acc0-run-stop-by-energy-123');
 });
