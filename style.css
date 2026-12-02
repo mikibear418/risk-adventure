@@ -125,3 +125,10 @@ html.handset-rank-view .rank-dialog #rank-table .rank-card-metrics strong{font-s
  #dialogue .dialogue-text{font-size:15px;line-height:1.85;max-height:none}
  #choices .choice{font-size:15px;padding:14px;min-height:50px}
 }
+
+/* v4.2 教育性失敗／中止榜：與成功榜視覺區隔，避免誤稱真的死亡 */
+#rank-table .failed-rank-badge{display:inline-flex;margin:5px 0 2px 8px;vertical-align:middle;border-radius:7px;border:1px solid #e3aa79;background:#734637;color:#fff3e1;padding:4px 9px;font-size:12px;font-weight:750;white-space:normal}
+#rank-table .rank-card:has(.failed-rank-badge){border-color:#ad8375;background:linear-gradient(130deg,#463e43,#233c49)}
+.failed-rank-legend{border-radius:10px;border:1px solid #ad8271;background:#483b3a;color:#ffdfcd;font-size:13px;line-height:1.75;padding:12px 14px;margin:12px 0}
+#ending .failed-ending-stat{border:1px solid #d09b7d;background:#734338;color:#ffecd9;font-weight:750}
+@media(max-width:650px){#rank-table .failed-rank-badge{margin:7px 0 0;display:flex;width:max-content;max-width:100%}.failed-rank-legend{font-size:13px;line-height:1.7}}
