@@ -42,9 +42,21 @@ test('七位NPC全部查證，體力65為及格門檻；標記不影響一般成
  for(const scene of ['school','mountain','sea']){E.enter(s,scene);E.observe(s,scene);const q=D.mysteries[scene];s.met.push(...q.witnesses);assert.equal(E.deduce(s,scene,q.answer,q.support),'solved');}
  s.met.push(...E.PERFECT_REQUIRED_NPCS.filter(n=>!s.met.includes(n)));
  s.energy=65;assert.equal(E.canPerfect(s),true);E.rescue(s);E.finish(s,s.pendingEnding,10010);
- assert.equal(E.score(s).ending_type,'good');assert.equal(E.score(s).run_id,'perfect-run-achievement-0001');
+ assert.equal(E.score(s).ending_type,'good');assert.equal(E.score(s).run_id,'perfect-acc3-run-achievement-0001');
  const ordinary=E.create('同學','mio',10);ordinary.runId='run-ordinary-0001';
  for(const scene of ['school','mountain','sea'])E.collect(ordinary,scene);
  E.rescue(ordinary);E.finish(ordinary,'good',10010);
- assert.equal(E.score(ordinary).run_id,'run-ordinary-0001');
+ assert.equal(E.score(ordinary).run_id,'acc0-run-ordinary-0001');
+});
+
+test('正確度只算三關首次提交完全正確，不以通關時間加分',()=>{
+ const s=E.create('檢驗','soma',1);s.runId='run-accuracy-12345';
+ for(const scene of ['school','mountain','sea']){E.enter(s,scene);E.observe(s,scene);s.met.push(...D.mysteries[scene].witnesses);}
+ for(const scene of ['school','mountain']){const q=D.mysteries[scene];assert.equal(E.deduce(s,scene,q.answer,q.support),'solved');}
+ const q=D.mysteries.sea;
+ assert.equal(E.deduce(s,'sea',q.answer,q.supports.find(x=>x.id!==q.support).id),'retry');
+ assert.equal(E.deduce(s,'sea',q.answer,q.support),'solved');
+ assert.equal(E.accuracyPoints(s),2);
+ E.rescue(s);E.finish(s,'good',9999);
+ assert.equal(E.score(s).run_id,'acc2-run-accuracy-12345');
 });
