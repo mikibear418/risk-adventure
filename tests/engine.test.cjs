@@ -60,3 +60,56 @@ test('正確度只算三關首次提交完全正確，不以通關時間加分',
  E.rescue(s);E.finish(s,'good',9999);
  assert.equal(E.score(s).run_id,'acc2-run-accuracy-12345');
 });
+
+test('十位 NPC 均有與自身證詞相關的自然或人為風險推理，完整選項與回應',()=>{
+ const ids=Object.keys(D.people);
+ assert.equal(ids.length,10);
+ for(const id of ids){
+  const q=D.people[id].riskQuiz;
+  assert.ok(q,id+'缺少風險推理題');
+  assert.ok(/風險/.test(q.kind),id+'缺少風險分類');
+  assert.equal(q.options.length,3);
+  assert.ok(q.options.every(o=>o.text.length>8&&o.feedback.length>16));
+  assert.ok(q.options.some(o=>o.id===q.answer));
+  assert.ok(q.hint.length>20);
+ }
+});
+test('NPC 猜錯扣十點、保留補充解釋，答對才提供完整提示與證人資格',()=>{
+ const s=E.create('冒險者','soma',0);const q=D.people.guard.riskQuiz;
+ const wrong=q.options.find(x=>x.id!==q.answer);
+ const r1=E.solveNpcRisk(s,'guard',wrong.id);
+ assert.equal(r1.status,'wrong');assert.equal(r1.loss,10);assert.equal(s.energy,70);
+ assert.ok(r1.feedback.length>15);assert.equal(s.met.includes('guard'),false);assert.equal(s.npcQuizSolved.length,0);
+ const r2=E.solveNpcRisk(s,'guard',q.answer);
+ assert.equal(r2.status,'correct');assert.ok(r2.hint.length>15);
+ assert.equal(s.energy,70);assert.ok(s.met.includes('guard'));
+ assert.ok(s.npcQuizSolved.includes('guard'));
+ assert.equal(E.solveNpcRisk(s,'guard',wrong.id).status,'already');
+ assert.equal(s.energy,70);
+});
+test('答錯十次耗盡體力、所有關鍵證人答對後才可開始主線推理',()=>{
+ const s=E.create('冒險者','soma',0);s.energy=100;
+ const q=D.people.guard.riskQuiz;const wrong=q.options.find(x=>x.id!==q.answer).id;
+ E.observe(s,'school');
+ assert.equal(E.canReason(s,'school'),false);
+ for(let i=0;i<10;i++)E.solveNpcRisk(s,'guard',wrong);
+ assert.equal(s.energy,0);
+ assert.equal(E.solveNpcRisk(s,'guard',q.answer).status,'correct');
+ assert.equal(E.canReason(s,'school'),true);
+});
+test('答對七位關鍵 NPC 題目與三關證據推理後可保留完美結局資格',()=>{
+ const s=E.create('旅人','mio',0);s.runId='npc-riddle-flow-123';
+ for(const id of E.PERFECT_REQUIRED_NPCS){
+  const result=E.solveNpcRisk(s,id,D.people[id].riskQuiz.answer);
+  assert.equal(result.status,'correct',id);
+ }
+ for(const scene of ['school','mountain','sea']){
+  E.enter(s,scene);
+  E.observe(s,scene);
+  const q=D.mysteries[scene];
+  assert.equal(E.deduce(s,scene,q.answer,q.support),'solved');
+ }
+ s.energy=65;
+ assert.equal(E.canPerfect(s),true);
+ E.rescue(s);assert.equal(s.pendingEnding,'perfect');
+});
