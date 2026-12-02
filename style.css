@@ -40,3 +40,15 @@
 #ending.perfect-ending #ending-type{color:#ffe0a1;letter-spacing:.11em;font-weight:800}
 #ending.perfect-ending #ending-title{color:#ffe5aa;text-shadow:0 0 26px rgba(241,193,85,.28)}
 #ending.perfect-ending .ending-stats span:last-child{background:linear-gradient(135deg,#8c611f,#c69d52);color:#fff7e1;font-weight:700;border:1px solid #f5dfad}
+
+/* 3.6: hidden-perfect ranking recognition and responsive challenge guide */
+.perfect-rank-badge{display:inline-flex;align-items:center;margin-left:8px;padding:2px 7px;border:1px solid #f8d487;border-radius:999px;background:#70551f;color:#fff0bd;font-size:11px;font-weight:800;white-space:nowrap}
+.perfect-rank-row{background:rgba(232,188,91,.09)}
+.perfect-rules{margin:14px 0 8px;padding:13px 16px;border:1px solid #be9553;border-radius:12px;background:linear-gradient(135deg,#263f4b,#3d413c);color:#f6e9c9}
+.perfect-rules summary{color:#ffdf99;font-weight:800;line-height:1.65}
+.perfect-rules-content{padding-top:10px}
+.perfect-rules-content p,.perfect-rules-content li{font-size:13px;line-height:1.8;color:#f0e7d4}
+.perfect-rules-content ol{padding-left:23px;margin:7px 0 12px}
+#rank-table .perfect-rank-row .rank-card-top{align-items:center}
+#rank-table .rank-player .perfect-rank-badge{margin-left:0;margin-top:5px}
+@media(max-width:650px){#rank-table .rank-card.perfect-rank-row{border-color:#d6ac63;background:linear-gradient(130deg,#544c33,#25434b)}.perfect-rules{padding:11px 12px}.perfect-rules-content li{margin-bottom:7px}}
