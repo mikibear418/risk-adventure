@@ -7,8 +7,14 @@ function enter(s,scene){if(s.ending||!D.scenes[scene])return false;s.scene=scene
 function useSkill(s,now=0){if(s.ending||s.skillScenes.includes(s.scene))return false;s.skillScenes.push(s.scene);const c=D.characters.find(x=>x.id===s.character);const amount=[6,5,12,25,8,18,10,15,18,8][c.sprite];s.energy=Math.min(100,s.energy+amount);if(c.sprite===1)s.speedUntil=now+20000;if(c.sprite===9)s.lightUntil=now+25000;return c.skill+'：'+D.scenes[s.scene].hint;}
 function drain(s,seconds){const c=D.characters.find(x=>x.id===s.character);let rate=.65;if(c.sprite===4||(c.sprite===2&&s.scene==='mountain')||(c.sprite===8&&['mountain','sea'].includes(s.scene)))rate*=.5;s.energy=Math.max(0,s.energy-seconds*rate);return s.energy;}
 function finish(s,type,now){if(s.ending)return false;if(!D.endings[type])throw Error('Invalid ending');s.ending=type;s.elapsedMs=Math.max(0,now-s.startedAt);return true;}
-function rescue(s){s.pendingEnding=s.clues.length===3?'good':'normal';return enter(s,'station');}
-function score(s,date=new Date()){if(!['good','normal'].includes(s.ending))return null;return {run_id:s.runId,player_name:s.name,character_name:D.characters.find(x=>x.id===s.character).name,ending_type:s.ending,clear_time_ms:Math.max(1,Math.round(s.elapsedMs)),clues_collected:s.clues.length,created_at:date.toISOString()};}
+function canPerfect(s){
+  const scenes=['school','mountain','sea'];
+  return scenes.every(scene=>s.clues.includes(scene)&&s.observed.includes(scene)&&s.attempts[scene]===1)
+    && ['guard','guide','captain'].every(person=>s.met.includes(person))
+    && s.energy>=35;
+}
+function rescue(s){s.pendingEnding=canPerfect(s)?'perfect':s.clues.length===3?'good':'normal';return enter(s,'station');}
+function score(s,date=new Date()){if(!['perfect','good','normal'].includes(s.ending))return null;return {run_id:s.runId,player_name:s.name,character_name:D.characters.find(x=>x.id===s.character).name,ending_type:s.ending==='perfect'?'good':s.ending,clear_time_ms:Math.max(1,Math.round(s.elapsedMs)),clues_collected:s.clues.length,created_at:date.toISOString()};}
 function format(ms){const t=Math.max(0,ms)/1000;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')+'.'+Math.floor(t*10)%10;}
 function canStand(scene,x,y){return x>=40&&x<=920&&y>=295&&y<=505&&!D.scenes[scene].blocks.some(([a,b,w,h])=>x>a-12&&x<a+w+12&&y>b-5&&y<b+h+8);}
 
@@ -17,5 +23,5 @@ function canReason(s,scene){const q=D.mysteries[scene];return !!(q&&s.observed.i
 function deduce(s,scene,hypothesis,support){const q=D.mysteries[scene];if(s.ending||!q)return 'invalid';if(s.clues.includes(scene))return 'already';if(!canReason(s,scene))return 'missing';if(!q.hypotheses.some(x=>x.id===hypothesis)||!q.supports.some(x=>x.id===support))return 'invalid';s.attempts[scene]=(s.attempts[scene]||0)+1;if(hypothesis!==q.answer||support!==q.support){s.energy=Math.max(0,s.energy-2);return 'retry';}collect(s,scene);s.notes.push(q.note);return 'solved';}
 function order(s,items,salt=''){let hash=0;for(const ch of (s.runId||s.name)+salt)hash=(hash*31+ch.charCodeAt(0))>>>0;const offset=hash%items.length,rows=items.slice(offset).concat(items.slice(0,offset));return hash&4?rows.reverse():rows;}
 
-const api={create,observe,canReason,deduce,order,collect,enter,useSkill,drain,finish,rescue,score,format,canStand};if(typeof module!=='undefined')module.exports=api;else g.GameEngine=api;
+const api={create,observe,canReason,deduce,order,collect,enter,useSkill,drain,finish,rescue,canPerfect,score,format,canStand};if(typeof module!=='undefined')module.exports=api;else g.GameEngine=api;
 })(typeof window!=='undefined'?window:globalThis);
