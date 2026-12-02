@@ -96,3 +96,21 @@ html.desktop-rank-view .rank-dialog #rank-table{overflow-x:auto!important}
 html.desktop-rank-view .rank-dialog #rank-table .rank-desktop{display:table!important;min-width:600px}
 html.desktop-rank-view .rank-dialog #rank-table .rank-mobile{display:none!important}
 @media(max-width:650px){html.handset-rank-view .rank-dialog{padding:13px!important}html.handset-rank-view .rank-dialog #rank-table .rank-player{font-size:17px!important}html.handset-rank-view .rank-dialog #rank-table .rank-time{font-size:17px!important}html.handset-rank-view .rank-dialog #rank-table .rank-card-meta{font-size:13px!important}}
+
+/* v4.0：桌機及手機均將正確度、線索置於時間之前 */
+#rank-table .rank-desktop{min-width:650px}
+#rank-table .rank-desktop td:nth-child(3),#rank-table .rank-desktop td:nth-child(4){font-size:14px;font-weight:700}
+#rank-table .rank-desktop td:nth-child(5){color:#a6bcbf;font-size:12px}
+#rank-table .rank-accuracy{color:#95e5cc;font-weight:850}
+#rank-table .rank-unknown{color:#ebcfaa;font-size:12px}
+#rank-table .rank-card-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:13px 0 10px}
+#rank-table .rank-card-metrics>div{background:#102c3e;border:1px solid #64878c;border-radius:10px;padding:11px 13px;min-width:0}
+#rank-table .rank-card-metrics small{display:block;color:#b0cacc;font-size:12px;font-weight:600}
+#rank-table .rank-card-metrics strong{display:block;color:#fff4c9;font-size:20px;line-height:1.5;overflow-wrap:anywhere}
+#rank-table .rank-card-metrics strong.rank-accuracy{color:#9df1cd}
+#rank-table .rank-card-metrics strong.rank-unknown{color:#efd0ad;font-size:14px}
+#rank-table .rank-card.perfect-rank-row .rank-card-metrics>div{background:#63471d;border:1px solid #e2bd72}
+#rank-table .rank-card.perfect-rank-row .rank-card-metrics strong{color:#fff5d7}
+#rank-table .rank-card.perfect-rank-row .rank-card-metrics strong.rank-accuracy{color:#e8ffe4}
+html.handset-rank-view .rank-dialog #rank-table .rank-card-metrics strong{font-size:clamp(18px,2.4vw,23px)}
+@media(max-width:410px){#rank-table .rank-card-metrics{gap:6px}#rank-table .rank-card-metrics>div{padding:8px}#rank-table .rank-card-metrics strong{font-size:16px}}
