@@ -10,7 +10,7 @@ test('儲存空間禁用時明確使用記憶體備援',async()=>{const c=setup(
 test('每個分榜實際僅儲存最快15筆，超過的資料被移除',async()=>{const c=setup(),b=new c.api.Board({});for(let i=0;i<40;i++){await b.save(r('run-good-'+i,1000+i));await b.save({...r('run-normal-'+i,2000+i),ending_type:'normal',clues_collected:1});}const stored=JSON.parse(c.mem.get('shanhai-v3-scores'));assert.equal(stored.length,30);assert.equal((await b.list('local','good')).length,15);assert.equal((await b.list('local','normal')).length,15);assert.ok(!stored.some(x=>x.run_id==='run-good-39'));assert.ok(!stored.some(x=>x.run_id==='run-normal-39'));});
 test('更快紀錄擠下第15名，較慢成績不儲存',async()=>{const c=setup(),b=new c.api.Board({});for(let i=0;i<15;i++)await b.save(r('run-original-'+i,1000+i));assert.equal(await b.save(r('run-too-slow',99999)),'local-outside');await b.save(r('run-new-fast',500));const rows=await b.list();assert.equal(rows.length,15);assert.equal(rows[0].run_id,'run-new-fast');assert.ok(!rows.some(x=>x.run_id==='run-original-14'));});
 test('既有大量本機紀錄會遷移並實際縮減儲存內容',async()=>{const c=setup();c.mem.set('shanhai-v3-scores',JSON.stringify(Array.from({length:200},(_,i)=>r('run-legacy-'+i,1000+i))));const b=new c.api.Board({});assert.equal((await b.list()).length,15);assert.equal(JSON.parse(c.mem.get('shanhai-v3-scores')).length,15);});
-test('共用榜查詢限制15；未入榜回傳明確結果',async()=>{const seen=[];const c=setup(async(u,o)=>{seen.push({u,o});return {ok:true,json:async()=>u.includes('ending_type=')?Array.from({length:15},(_,i)=>r('run-cloud-top-'+i,1000+i)):[]};}),b=new c.api.Board({supabaseUrl:'https://demo.supabase.co',supabaseKey:'public-key',table:'shanhai_scores'});assert.equal(await b.save(r()),'cloud-outside');await b.list('cloud','good');assert.ok(seen.at(-1).u.endsWith('&limit=15'));assert.equal(seen.at(-1).o.method,'GET');});
+test('共用榜查詢限制15；未入榜回傳明確結果',async()=>{const seen=[];const c=setup(async(u,o)=>{seen.push({u,o});return {ok:true,json:async()=>u.includes('ending_type=')?Array.from({length:15},(_,i)=>r('run-cloud-top-'+i,1000+i)):[]};}),b=new c.api.Board({supabaseUrl:'https://demo.supabase.co',supabaseKey:'public-key',table:'shanhai_scores'});assert.equal(await b.save(r()),'cloud-outside');await b.list('cloud','good');assert.ok(seen.at(-1).u.endsWith('&limit=1000'));assert.equal(seen.at(-1).o.method,'GET');});
 
 test('同分按實際時間而非時區字串排序；非法時間不入榜',async()=>{const c=setup();const a={...r('run-offset-a'),created_at:'2026-11-04T08:00:00+08:00'},b={...r('run-offset-b'),created_at:'2026-11-04T01:00:00Z'};assert.equal(c.api.sort([b,a])[0].run_id,a.run_id);for(const ms of [0,-1,NaN,Infinity,'100',86400001])assert.equal(c.api.valid(r('run-invalid',ms)),false);assert.equal(c.api.sort(null).length,0);assert.equal(new c.api.Board().cloud,false);});
 test('localStorage 可讀但不可寫時，後續讀取不會丟失記憶體成績',async()=>{const c=setup();c.localStorage.setItem=()=>{throw Error('quota');};const b=new c.api.Board({});assert.equal(await b.save(r()),'memory');assert.equal((await b.list()).length,1);});
@@ -19,9 +19,9 @@ test('同一回合並行點擊只發出一次 POST，保留固定紀錄時間',a
 test('格式錯誤與 RLS/表格錯誤必須明確失敗，不能偽裝空榜',async()=>{for(const status of [401,403,404,500]){const c=setup(async()=>({ok:false,status})),b=new c.api.Board({supabaseUrl:'https://demo.supabase.co',supabaseKey:'public-key'});await assert.rejects(b.list('cloud'),new RegExp('HTTP '+status));}const c=setup(async()=>({ok:true,json:async()=>({error:'broken'})})),b=new c.api.Board({supabaseUrl:'https://demo.supabase.co',supabaseKey:'public-key'});await assert.rejects(b.list('cloud'),/格式錯誤/);});
 test('逾時會中止且保留本機與待傳紀錄',async()=>{const c=setup((u,o)=>new Promise((_,reject)=>o.signal.addEventListener('abort',()=>reject({name:'AbortError'}))));c.setTimeout=fn=>setTimeout(fn,5);const b=new c.api.Board({supabaseUrl:'https://demo.supabase.co',supabaseKey:'public-key'});await assert.rejects(b.save(r()),/連線逾時/);assert.equal((await b.list()).length,1);assert.equal(b.pending().length,1);});
 
-test('寫入成功但 RLS 隱藏成績時，不能誤稱未入前15名',async()=>{const c=setup(async()=>({ok:true,json:async()=>[]})),b=new c.api.Board({supabaseUrl:'https://demo.supabase.co',supabaseKey:'public-key'});await assert.rejects(b.save(r()),/RLS 權限/);assert.equal(b.pending().length,1);assert.equal((await b.list()).length,1);});
+test('寫入成功但 RLS 隱藏成績時，不能誤稱未入前15名',async()=>{const c=setup(async()=>({ok:true,json:async()=>[]})),b=new c.api.Board({supabaseUrl:'https://demo.supabase.co',supabaseKey:'public-key'});await assert.rejects(b.save(r()),/資料表仍可能使用舊版/);assert.equal(b.pending().length,1);assert.equal((await b.list()).length,1);});
 
-test('普通結局以完成率先排，再比較時間；成功結局只看時間',async()=>{
+test('成功與普通結局皆先比正確度，再比線索，時間只用於同分',async()=>{
  const c=setup(),b=new c.api.Board({});
  const make=(id,clues,ms,type='normal')=>({...r(id,ms),ending_type:type,clues_collected:clues});
  await b.save(make('normal-1clue-fast',1,1000));
@@ -42,12 +42,38 @@ test('普通榜只保存最高達成率的15筆，低達成率快時間不能擠
  assert.equal(rows.length,15);
  assert.ok(rows.every(x=>x.clues_collected===2));
 });
-test('普通共用榜採線索降序及時間升序查詢',async()=>{
+test('共用榜抓取候選紀錄後由前端比對正確度與線索',async()=>{
  const urls=[];
  const c=setup(async(url)=>{urls.push(url);return {ok:true,json:async()=>[]}});
  const b=new c.api.Board({supabaseUrl:'https://demo.supabase.co',supabaseKey:'public-key'});
  await b.list('cloud','normal');
- assert.match(urls[0],/order=clues_collected.desc,clear_time_ms.asc/);
+ assert.match(urls[0],/order=created_at.asc,run_id.asc&limit=1000/);
  await b.list('cloud','good');
- assert.match(urls[1],/order=clear_time_ms.asc/);
+ assert.match(urls[1],/order=created_at.asc,run_id.asc&limit=1000/);
+});
+
+test('正確度比完成率與速度優先，兩結局都適用；舊版未知不虛構100%',async()=>{
+ const c=setup(),b=new c.api.Board({});
+ const make=(id,clues,ms,type='normal')=>({...r(id,ms),ending_type:type,clues_collected:clues});
+ await b.save(make('acc1-run-slow-correct',1,300000));
+ await b.save(make('acc0-run-fast-moreclues',2,1000));
+ await b.save(make('normal-old-unknown',2,500));
+ const normal=await b.list('local','normal');
+ assert.deepEqual(Array.from(normal,x=>x.run_id),['acc1-run-slow-correct','acc0-run-fast-moreclues','normal-old-unknown']);
+ await b.save(make('acc3-run-good-slow',3,800000,'good'));
+ await b.save(make('acc2-run-good-fast',3,800,'good'));
+ const good=await b.list('local','good');
+ assert.deepEqual(Array.from(good,x=>x.run_id),['acc3-run-good-slow','acc2-run-good-fast']);
+ assert.equal(c.api.accuracyPoints(good[0]),3);
+ assert.equal(c.api.accuracyPoints(normal[2]),-1);
+});
+test('同正確度時線索先於時間，同線索才依時間決定',async()=>{
+ const c=setup(),b=new c.api.Board({});
+ for(const row of [
+ {...r('acc1-normal-moreclue-slow',99999),ending_type:'normal',clues_collected:2},
+ {...r('acc1-normal-lessclue-fast',10),ending_type:'normal',clues_collected:1},
+ {...r('acc1-normal-moreclue-fast',90000),ending_type:'normal',clues_collected:2}
+ ])await b.save(row);
+ assert.deepEqual(Array.from(await b.list('local','normal'),x=>x.run_id),
+ ['acc1-normal-moreclue-fast','acc1-normal-moreclue-slow','acc1-normal-lessclue-fast']);
 });
