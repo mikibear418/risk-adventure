@@ -81,6 +81,7 @@ function actualHandset(){
 function applyRankView(){
  const mobile=rankViewOverride===null?actualHandset()||window.innerWidth<=650:rankViewOverride==='mobile';
  document.documentElement.classList.toggle('handset-rank-view',mobile);
+ document.documentElement.classList.toggle('desktop-rank-view',rankViewOverride==='desktop');
  const modal=$('modal');
  modal.classList.toggle('rank-dialog',$('modal-title').textContent==='山海通關排行榜');
  const toggle=$('rank-view-toggle');
