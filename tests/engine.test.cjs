@@ -13,12 +13,13 @@ test('隱藏完美結局：完整查證、關鍵證人、三次零失誤推理�
  for(const scene of ['school','mountain','sea']) {
    E.enter(s,scene);E.collect(s,scene);s.observed.push(scene);s.attempts[scene]=1;
  }
- s.met.push('guard','guide','captain');s.energy=35;
+ s.met.push(...E.PERFECT_REQUIRED_NPCS);s.energy=65;s.runId='run-perfect-test-01';
  assert.equal(E.canPerfect(s),true);
  E.rescue(s);assert.equal(s.pendingEnding,'perfect');
  E.finish(s,'perfect',50100);
  const result=E.score(s);
  assert.equal(result.ending_type,'good');assert.equal(result.clues_collected,3);
+ assert.ok(result.run_id.startsWith('perfect-'));
  assert.equal(result.clear_time_ms,50000);
 });
 test('隱藏結局不能只靠蒐集三條線索；錯誤推理或體力不足回到一般成功',()=>{
@@ -27,11 +28,23 @@ test('隱藏結局不能只靠蒐集三條線索；錯誤推理或體力不足�
   for(const scene of ['school','mountain','sea']) {
    E.enter(s,scene);E.collect(s,scene);s.observed.push(scene);s.attempts[scene]=1;
   }
-  s.met.push('guard','guide','captain');s.energy=55;
+  s.met.push(...E.PERFECT_REQUIRED_NPCS);s.energy=70;
   if(reason==='wrong')s.attempts.sea=2;
-  if(reason==='low')s.energy=34;
-  if(reason==='missing')s.met=s.met.filter(p=>p!=='guide');
+  if(reason==='low')s.energy=64;
+  if(reason==='missing')s.met=s.met.filter(p=>p!=='student');
   assert.equal(E.canPerfect(s),false);
   E.rescue(s);assert.equal(s.pendingEnding,'good');
  }
+});
+
+test('七位NPC全部查證，體力65為及格門檻；標記不影響一般成功榜',()=>{
+ const s=E.create('同學','mio',10);s.runId='run-achievement-0001';
+ for(const scene of ['school','mountain','sea']){E.enter(s,scene);E.observe(s,scene);const q=D.mysteries[scene];s.met.push(...q.witnesses);assert.equal(E.deduce(s,scene,q.answer,q.support),'solved');}
+ s.met.push(...E.PERFECT_REQUIRED_NPCS.filter(n=>!s.met.includes(n)));
+ s.energy=65;assert.equal(E.canPerfect(s),true);E.rescue(s);E.finish(s,s.pendingEnding,10010);
+ assert.equal(E.score(s).ending_type,'good');assert.equal(E.score(s).run_id,'perfect-run-achievement-0001');
+ const ordinary=E.create('同學','mio',10);ordinary.runId='run-ordinary-0001';
+ for(const scene of ['school','mountain','sea'])E.collect(ordinary,scene);
+ E.rescue(ordinary);E.finish(ordinary,'good',10010);
+ assert.equal(E.score(ordinary).run_id,'run-ordinary-0001');
 });
