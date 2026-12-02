@@ -93,22 +93,28 @@ function rankTime(ms){return E.format(ms).split('.')[0]+'.'+String(ms%1000).padS
 function isPerfectRank(row){return row?.ending_type==='good'&&typeof row.run_id==='string'&&row.run_id.trim().startsWith('perfect-');}
 function rankTable(rows){
  const filtered=Array.isArray(rows)?rows:[];
- if(!filtered.length)return '<div class="rank-empty" role="status"><strong>目前尚無這個結局的有效成績</strong><p>可切換「成功／普通結局」與「共用榜／本機榜」查看；若仍沒有資料，請確認已破關且成績儲存成功。</p></div>';
- const entries=filtered.map((r,i)=>({
-  place:i+1,name:esc(r.player_name),character:esc(r.character_name),
-  time:rankTime(r.clear_time_ms),date:esc(new Date(r.created_at).toLocaleDateString('zh-TW')),
-  clues:Number(r.clues_collected)+'/3',completion:Math.round(Number(r.clues_collected)/3*100)+'%',perfect:isPerfectRank(r)
- }));
- const badge=r=>r.perfect?'<span class="perfect-rank-badge" aria-label="隱藏完美結局：山海守望者" title="隱藏完美結局：山海守望者"><span aria-hidden="true">✦</span> <span>隱藏完美結局</span></span>':'';
- const table='<table class="rank-desktop"><caption class="fine">'+(rankType==='good'?'成功':'普通')+'結局 · '+(rankType==='normal'?'先依達成率由高到低，再依通關時間由快到慢':'依通關毫秒由快到慢')+'，最多15名</caption><thead><tr><th scope="col">名次</th><th scope="col">旅人／結局</th><th scope="col">角色</th><th scope="col">時間</th><th scope="col">達成率</th><th scope="col">日期</th></tr></thead><tbody>'+entries.map(r=>'<tr class="'+(r.perfect?'perfect-rank-row':'')+'"><td>'+String(r.place).padStart(2,'0')+'</td><td>'+r.name+badge(r)+'</td><td>'+r.character+'</td><td>'+r.time+'</td><td>'+r.completion+'（'+r.clues+'）</td><td>'+r.date+'</td></tr>').join('')+'</tbody></table>';
- const cards='<div class="rank-mobile" role="list" aria-label="手機版排行榜">'+entries.map(r=>'<article class="rank-card '+(r.perfect?'perfect-rank-row':'')+'" role="listitem"><div class="rank-card-top"><span class="rank-place" aria-label="第'+r.place+'名">#'+r.place+'</span><strong class="rank-player">'+r.name+badge(r)+'</strong><span class="rank-time">'+r.time+'</span></div><div class="rank-card-meta"><span>角色：'+r.character+'</span><span>達成率：'+r.completion+'（'+r.clues+'）</span><span>日期：'+r.date+'</span></div></article>').join('')+'</div>';
+ if(!filtered.length)return '<div class="rank-empty" role="status"><strong>這個分榜目前沒有有效成績</strong><p>完成救援後會自動儲存；如共用榜連線失敗，可以查看本機榜或重新整理。</p></div>';
+ const entries=filtered.map((r,i)=>{
+  const accurate=Leaderboard.accuracyPoints(r);
+  return {
+   place:i+1,name:esc(r.player_name),character:esc(r.character_name),
+   time:rankTime(r.clear_time_ms),date:esc(new Date(r.created_at).toLocaleDateString('zh-TW')),
+   clues:Number(r.clues_collected)+'/3',completion:Math.round(Number(r.clues_collected)/3*100)+'%',
+   accuracy:accurate<0?'舊版未記錄':Math.round(accurate/3*100)+'%（'+accurate+'/3）',
+   old:accurate<0,perfect:isPerfectRank(r)
+  };
+ });
+ const badge=r=>r.perfect?'<span class="perfect-rank-badge" aria-label="隱藏完美結局：山海守望者"><span aria-hidden="true">✦</span> <span>隱藏完美結局</span></span>':'';
+ const timeLabel='僅同正確度、同線索數時才比較時間';
+ const table='<table class="rank-desktop"><caption class="fine">先比較首次推理正確度，再比較線索採集率；'+timeLabel+'。每榜前15名。</caption><thead><tr><th scope="col">名次</th><th scope="col">旅人／成就</th><th scope="col">推理正確度</th><th scope="col">線索採集</th><th scope="col">時間</th><th scope="col">角色</th></tr></thead><tbody>'+entries.map(r=>'<tr class="'+(r.perfect?'perfect-rank-row':'')+'"><td>'+String(r.place).padStart(2,'0')+'</td><td>'+r.name+badge(r)+'</td><td class="'+(r.old?'rank-unknown':'rank-accuracy')+'">'+r.accuracy+'</td><td>'+r.completion+'（'+r.clues+'）</td><td>'+r.time+'</td><td>'+r.character+'</td></tr>').join('')+'</tbody></table>';
+ const cards='<div class="rank-mobile" role="list" aria-label="手機版排行榜">'+entries.map(r=>'<article class="rank-card '+(r.perfect?'perfect-rank-row':'')+'" role="listitem"><div class="rank-card-top"><span class="rank-place" aria-label="第'+r.place+'名">#'+r.place+'</span><strong class="rank-player">'+r.name+badge(r)+'</strong></div><div class="rank-card-metrics"><div><small>推理正確度</small><strong class="'+(r.old?'rank-unknown':'rank-accuracy')+'">'+r.accuracy+'</strong></div><div><small>線索採集</small><strong>'+r.completion+'（'+r.clues+'）</strong></div></div><div class="rank-card-meta"><span>角色：'+r.character+'</span><span>時間：'+r.time+'（同分參考）</span><span>日期：'+r.date+'</span></div></article>').join('')+'</div>';
  return table+cards;
 }
-function perfectLegend(){return '<p class="perfect-rank-legend"><span aria-hidden="true">✦</span> 金色名次卡與「隱藏完美結局」徽章代表達成山海守望者（上方符號僅為標示範例）。100%線索不等於完美結局，還須完成七位NPC證詞、零錯誤推理與體力條件。舊版本成績未保存完美識別碼，無法事後自動判定。</p>';}
+function perfectLegend(){return '<p class="perfect-rank-legend"><span aria-hidden="true">✦</span> 金色名次卡與「隱藏完美結局」徽章代表達成山海守望者（上方符號僅為標示範例）。100%線索不等於完美結局，還須完成七位NPC證詞、零錯誤推理與體力條件。推理正確度以三場首次提交是否成功計算。舊版本成績未保存完美識別碼，無法事後自動判定。</p>';}
 function perfectRules(){
- return '<details class="perfect-rules"><summary>✦ 隱藏完美結局｜解鎖條件（難度提升）</summary><div class="perfect-rules-content"><p>達成「月潮之光・山海守望者」必須同時完成：</p><ol><li>校園、霧林、海岸三處物件都完成觀察，取得全部3條線索。</li><li>三場推理的「假設＋佐證」都在第一次提交時答對，不能重試。</li><li>找到並聽取7位NPC的證詞：林若棠、陳守安、林澄、羅景川、梅知夏、吳海岳、安予晴。</li><li>使用無線電通報專業救援、撤離至救援站時，仍保留至少65點體力。</li><li>拒絕闖越封鎖與獨自涉險，最後由專業隊伍完成救援。</li></ol><p>完美結局列入「成功結局」排行榜，以金色✦標記；依完成時間排名，不會額外加速或插隊。舊紀錄未儲存完美標記者，無法追溯辨認。</p><p>現實中若遇危險，應立即撤離與求援，不要為追求遊戲成就延誤救援。</p></div></details>';
+ return '<details class="perfect-rules"><summary>✦ 隱藏完美結局｜解鎖條件（難度提升）</summary><div class="perfect-rules-content"><p>達成「月潮之光・山海守望者」必須同時完成：</p><ol><li>校園、霧林、海岸三處物件都完成觀察，取得全部3條線索。</li><li>三場推理的「假設＋佐證」都在第一次提交時答對，不能重試。</li><li>找到並聽取7位NPC的證詞：林若棠、陳守安、林澄、羅景川、梅知夏、吳海岳、安予晴。</li><li>使用無線電通報專業救援、撤離至救援站時，仍保留至少65點體力。</li><li>拒絕闖越封鎖與獨自涉險，最後由專業隊伍完成救援。</li></ol><p>完美結局列入「成功結局」排行榜，以金色✦標記；排名先比較推理正確度，再比較線索數，時間只作同分依據。舊紀錄未儲存完美標記者，無法追溯辨認。</p><p>現實中若遇危險，應立即撤離與求援，不要為追求遊戲成就延誤救援。</p></div></details>';
 }
-async function ranks(){const token=++rankToken,source=rankSource,type=rankType;openModal('山海通關排行榜','<div class="rank-tabs"><button id="local-tab" aria-pressed="'+(source==='local')+'">本機榜</button><button id="cloud-tab" aria-pressed="'+(source==='cloud')+'">共用榜</button><button id="type-tab">'+(type==='good'?'成功結局':'普通結局')+' ▾</button><button id="refresh-ranks">重新整理</button><button id="rank-view-toggle" aria-pressed="false">切換手機卡片</button></div><p id="rank-status" class="rank-status" role="status">讀取中…</p><div id="rank-table" class="table-wrap" tabindex="0" role="region" aria-label="排行榜名次"></div>' + perfectLegend() + perfectRules() + '<p class="fine">手機會以直式名次卡片顯示，電腦以表格顯示。普通結局先看線索達成率（線索數 ÷ 3），同達成率才比通關時間；成功結局依時間排名。</p><button id="retry-pending" class="hidden">重新送出待傳成績</button>');
+async function ranks(){const token=++rankToken,source=rankSource,type=rankType;openModal('山海通關排行榜','<div class="rank-tabs"><button id="local-tab" aria-pressed="'+(source==='local')+'">本機榜</button><button id="cloud-tab" aria-pressed="'+(source==='cloud')+'">共用榜</button><button id="type-tab">'+(type==='good'?'成功結局':'普通結局')+' ▾</button><button id="refresh-ranks">重新整理</button><button id="rank-view-toggle" aria-pressed="false">切換手機卡片</button></div><p id="rank-status" class="rank-status" role="status">讀取中…</p><div id="rank-table" class="table-wrap" tabindex="0" role="region" aria-label="排行榜名次"></div>' + perfectLegend() + perfectRules() + '<p class="fine">排名原則：① 三關首次推理正確度 ② 線索蒐集數 ③ 同分才比較時間。成功、隱藏完美、普通結局皆適用；舊版未記錄正確度的成績排在新制可驗證成績之後。</p><button id="retry-pending" class="hidden">重新送出待傳成績</button>');
 applyRankView();
 $('rank-view-toggle').onclick=()=>{
  const visible=document.documentElement.classList.contains('handset-rank-view');
