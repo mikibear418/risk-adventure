@@ -7,7 +7,7 @@ function compare(a,b){
     return b.clues_collected-a.clues_collected;
   return a.clear_time_ms-b.clear_time_ms||Date.parse(a.created_at)-Date.parse(b.created_at)||a.run_id.localeCompare(b.run_id);
 }
-function sort(rows){return (Array.isArray(rows)?rows:[]).filter(valid).sort(compare);}
+function sort(rows){return (Array.isArray(rows)?rows:[]).filter(valid).sort((a,b)=>a.ending_type.localeCompare(b.ending_type)||compare(a,b));}
 function retain(rows){const seen=new Set(),counts={good:0,normal:0};return sort(rows).filter(r=>{if(seen.has(r.run_id)||counts[r.ending_type]>=LIMIT)return false;seen.add(r.run_id);counts[r.ending_type]++;return true;});}
 class Board {
 constructor(config={}){this.config={table:'shanhai_scores',...config};this.cloud=!!(this.config.supabaseUrl&&this.config.supabaseKey);this.memory=[];this.pendingMemory=[];this.storageOK=true;this.inflight=new Map();}
