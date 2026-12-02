@@ -46,13 +46,13 @@ function npcRiskQuestion(id){
  choices([...E.order(state,q.options,'risk-'+id).map(opt=>({text:opt.text,action:()=>npcRiskAnswer(id,opt.id)})),{text:'暫不作答，回到證詞',action:()=>npcRiskStart(id)}]);
 }
 function npcRiskAnswer(id,choiceId){
- const p=D.people[id],q=p.riskQuiz,result=E.solveNpcRisk(state,id,choiceId);
+ const p=D.people[id],q=p.riskQuiz,selected=q.options.find(o=>o.id===choiceId),result=E.solveNpcRisk(state,id,choiceId);
  if(result.status==='invalid')return npcRiskStart(id);
  hud();
  if(result.status==='correct'||result.status==='already'){
   sound.setTrack(state.scene);
   say(p.name+'｜推理正確 · 提示已解鎖',
-   '【你的選擇為何合理】'+result.feedback+'\n\n【NPC 補充的關鍵提示】'+q.hint+'\n\n【風險管理回顧】這是一項「'+q.kind+'」的問題。應區分已確認與待確認的資訊，不因急迫就越過安全界線。'+(result.status==='correct'?'\n\n✓ 已記錄證詞與提示；目前體力 '+Math.ceil(state.energy)+'。':''),
+   '【你選擇的判斷】'+selected.text+'\n\n【你的選擇為何合理】'+result.feedback+'\n\n【NPC 補充的關鍵提示】'+q.hint+'\n\n【風險管理回顧】這是一項「'+q.kind+'」的問題。應區分已確認與待確認的資訊，不因急迫就越過安全界線。'+(result.status==='correct'?'\n\n✓ 已記錄證詞與提示；目前體力 '+Math.ceil(state.energy)+'。':''),
    null,p.sprite);
   const actions=[{text:'了解，收起筆記繼續探索',action:closeTalk}];
   if(id==='commander')actions.unshift({text:'帶著正確結論完成救援回報',action:()=>finish(state.pendingEnding||'normal')});
@@ -62,7 +62,7 @@ function npcRiskAnswer(id,choiceId){
  if(state.energy<=0){finish('stop');return;}
  sound.setTrack('danger');
  say(p.name+'｜推理需要修正 · 體力 -10',
- '【這次判斷遺漏了什麼】'+result.feedback+'\n\n【風險後果】未核對就採用這項判斷，可能讓隊伍暴露在「'+q.kind+'」中。已扣除 10 點體力，剩餘 '+Math.ceil(state.energy)+' 點。\n\n【再次思考】回到我剛剛提到的時間、位置、證據來源及環境變化。你可以重試，但只有答對才能解鎖完整提示。',
+ '【你選擇的判斷】'+selected.text+'\n\n【這次判斷遺漏了什麼】'+result.feedback+'\n\n【風險後果】未核對就採用這項判斷，可能讓隊伍暴露在「'+q.kind+'」中。已扣除 10 點體力，剩餘 '+Math.ceil(state.energy)+' 點。\n\n【再次思考】回到我剛剛提到的時間、位置、證據來源及環境變化。你可以重試，但只有答對才能解鎖完整提示。',
  null,p.sprite);
  choices([{text:'重新比較三個選項（再答錯仍扣 10 點）',action:()=>npcRiskQuestion(id)},{text:'先離開，尋找其他證據',action:closeTalk}]);
 }
@@ -110,7 +110,7 @@ for(const b of document.querySelectorAll('[data-move]')){const k={up:'w',left:'a
 $('world').onpointerdown=e=>{if(screen!=='game'||dialogueOpen||$('modal').open)return;e.preventDefault();$('world').focus({preventScroll:true});const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*960,y=(e.clientY-r.top)/r.height*540;const n=getEntities().filter(n=>Math.abs(n.x-x)<(n.type==='object'?propSpecs[n.art][1]*.43:45)&&y>=n.y-(n.type==='object'?propSpecs[n.art][1]:110)&&y<=n.y+20).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];if(n&&Math.hypot(player.x-n.x,player.y-n.y)<85){interact(n);return;}autoEntity=n||null;path=routeTo(n?n.x:x,n?n.y:Math.max(300,Math.min(500,y)));};
 function openModal(title,html){keys.clear();path=[];autoEntity=null;$('modal-title').textContent=title;$('modal-body').innerHTML=html;$('modal').classList.toggle('rank-dialog',title==='山海通關排行榜');if(!$('modal').open)$('modal').showModal();}
 $('close-modal').onclick=()=>$('modal').close();
-$('help').onclick=()=>{openModal('冒險操作手冊','<div class="help-grid"><div><h3>探索與操作</h3><ul><li>WASD / 方向鍵：持續按住移動。</li><li>E / 地圖下方「互動」：靠近人物或實體物件後使用。</li><li>空白鍵 / 技能按鈕：本場景使用一次角色技能。</li><li>滑鼠 / 觸控：點地面自動走路；點人物或物件會走近並互動。</li><li>手機可按住地圖下方方向鍵。</li><li>對話時暫停移動，按行動選項繼續。</li></ul><h3>聲音與配音</h3><p>按「選擇同行角色」解鎖聲音。上方可獨立靜音音樂與配音。角色、NPC、旁白使用隨附的繁體中文合成語音，按「重播」可再聽一次。配音時音樂自動降低。</p><div class="settings"><label>音樂音量 <input id="bgm-volume" aria-label="音樂音量" type="range" min="0" max="1" step=".05" value="'+sound.volume+'"></label><label>配音音量 <input id="voice-volume" aria-label="配音音量" type="range" min="0" max="1" step=".05" value="'+sound.voiceVolume+'"></label><button id="test-audio">播放音樂／配音測試</button></div></div><div><h3>主線與結局</h3><details><summary>推理方法</summary><p>把物件記錄與目擊者說法放在一起：先查時間與來源，再提出假設，最後選出能同時支持假設的證據。選錯時可回到筆記查證；資訊不足仍可先通報。</p></details><p>三段推論各只能完成一次；關鍵物件需要相關目擊者的說法才能核對。推論與依據都成立才會記錄線索，錯誤推論會消耗少量體力。資訊與決策會影響結局；也請留意角色體力。想知道其他可能，就再踏上一次旅程。</p><h3>計時與排行榜</h3><p>進入校園開始計時，包含閱讀、教學、背景分頁時間，到結局停止。成功與普通結局分榜，依時間由快到慢排列。到達結局即自動保存；共用榜失敗可重新送出。本機榜只在這個瀏覽器；Supabase 可連線時可用共用榜。</p><h3>探索建議</h3><p>觀察物件、找人交談，也可以自行嘗試不同選擇。想要幫助時再展開任務欄的提示；結局會回顧這次旅程的安全知識。</p></div></div>');
+$('help').onclick=()=>{openModal('冒險操作手冊','<div class="help-grid"><div><h3>探索與操作</h3><ul><li>WASD / 方向鍵：持續按住移動。</li><li>E / 地圖下方「互動」：靠近人物或實體物件後使用。</li><li>空白鍵 / 技能按鈕：本場景使用一次角色技能。</li><li>滑鼠 / 觸控：點地面自動走路；點人物或物件會走近並互動。</li><li>手機可按住地圖下方方向鍵。</li><li>對話時暫停移動，按行動選項繼續。</li></ul><h3>聲音與配音</h3><p>按「選擇同行角色」解鎖聲音。上方可獨立靜音音樂與配音。角色、NPC、旁白使用隨附的繁體中文合成語音，按「重播」可再聽一次。配音時音樂自動降低。</p><div class="settings"><label>音樂音量 <input id="bgm-volume" aria-label="音樂音量" type="range" min="0" max="1" step=".05" value="'+sound.volume+'"></label><label>配音音量 <input id="voice-volume" aria-label="配音音量" type="range" min="0" max="1" step=".05" value="'+sound.voiceVolume+'"></label><button id="test-audio">播放音樂／配音測試</button></div></div><div><h3>主線與結局</h3><details><summary>推理方法</summary><p>把物件記錄與目擊者說法放在一起：先查時間與來源，再提出假設，最後選出能同時支持假設的證據。選錯時可回到筆記查證；資訊不足仍可先通報。</p></details><h3>NPC 風險推理挑戰</h3><p>10 位 NPC 都有根據證詞設計的自然或人為風險題。先閱讀人物說法，再選出合理推論。答對才解鎖 NPC 的完整提示與證詞；答錯會明確說出遺漏的證據與風險後果，扣除 10 點體力，可以重新查證再挑戰。答對過的 NPC 可再次查看提示，不會重複扣分。</p><p>主線還有三段『物件觀察＋證據假設』推理，需先取得相關 NPC 的正確證詞，兩者成立才能採集線索。NPC 題目與主線推理分開記錄；排行榜推理正確度目前以三段主線首次提交的結果計算，不會因 NPC 題目答對而直接加分。遇到真實危險應先求援撤離，無須為遊戲分數冒險。</p><h3>計時與排行榜</h3><p>進入校園開始計時，包含閱讀、教學、背景分頁時間，到結局停止。成功與普通結局分榜，先比較三段主線首次推理正確度，再比較線索數，兩者同分才看時間。到達結局即自動保存；共用榜失敗可重新送出。本機榜只在這個瀏覽器；Supabase 可連線時可用共用榜。</p><h3>探索建議</h3><p>觀察物件、找人交談，也可以自行嘗試不同選擇。想要幫助時再展開任務欄的提示；結局會回顧這次旅程的安全知識。</p></div></div>');
 $('bgm-volume').oninput=e=>{sound.volume=Number(e.target.value);sound.duck(!sound.voice.paused);};$('voice-volume').oninput=e=>{sound.voiceVolume=Number(e.target.value);sound.voice.volume=sound.voiceVolume;};$('test-audio').onclick=()=>{sound.musicOn=true;$('music').textContent='♫ 音樂開';$('music').setAttribute('aria-pressed','true');sound.voiceOn=true;$('voice').textContent='配音開';$('voice').setAttribute('aria-pressed','true');sound.unlock();sound.speak('teacher');};};
 let rankViewOverride=null;
 // 手機瀏覽器若啟用「電腦版網站」，CSS viewport 可能被虛擬放大至 980px，
