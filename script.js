@@ -66,10 +66,27 @@ $('music').onclick=()=>{const on=sound.toggleMusic();$('music').textContent=on?'
 document.addEventListener('keydown',e=>{if(screen!=='game'||$('modal').open||/INPUT|TEXTAREA/.test(e.target.tagName))return;const k=({KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',KeyE:'e',Space:' '})[e.code]||e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','e',' '].includes(k)){e.preventDefault();if(k==='e'&&!e.repeat)interact();else if(k===' '&&!e.repeat)skill();else if(!dialogueOpen)keys.add(k);}});document.addEventListener('keyup',e=>keys.delete(({KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',KeyE:'e',Space:' '})[e.code]||e.key.toLowerCase()));window.addEventListener('blur',()=>keys.clear());
 for(const b of document.querySelectorAll('[data-move]')){const k={up:'w',left:'a',down:'s',right:'d'}[b.dataset.move];b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(!dialogueOpen)keys.add(k);};b.onpointerup=b.onpointercancel=()=>keys.delete(k);b.onlostpointercapture=()=>keys.delete(k);}
 $('world').onpointerdown=e=>{if(screen!=='game'||dialogueOpen||$('modal').open)return;e.preventDefault();$('world').focus({preventScroll:true});const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*960,y=(e.clientY-r.top)/r.height*540;const n=getEntities().filter(n=>Math.abs(n.x-x)<(n.type==='object'?propSpecs[n.art][1]*.43:45)&&y>=n.y-(n.type==='object'?propSpecs[n.art][1]:110)&&y<=n.y+20).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];if(n&&Math.hypot(player.x-n.x,player.y-n.y)<85){interact(n);return;}autoEntity=n||null;path=routeTo(n?n.x:x,n?n.y:Math.max(300,Math.min(500,y)));};
-function openModal(title,html){keys.clear();path=[];autoEntity=null;$('modal-title').textContent=title;$('modal-body').innerHTML=html;if(!$('modal').open)$('modal').showModal();}
+function openModal(title,html){keys.clear();path=[];autoEntity=null;$('modal-title').textContent=title;$('modal-body').innerHTML=html;$('modal').classList.toggle('rank-dialog',title==='山海通關排行榜');if(!$('modal').open)$('modal').showModal();}
 $('close-modal').onclick=()=>$('modal').close();
 $('help').onclick=()=>{openModal('冒險操作手冊','<div class="help-grid"><div><h3>探索與操作</h3><ul><li>WASD / 方向鍵：持續按住移動。</li><li>E / 地圖下方「互動」：靠近人物或實體物件後使用。</li><li>空白鍵 / 技能按鈕：本場景使用一次角色技能。</li><li>滑鼠 / 觸控：點地面自動走路；點人物或物件會走近並互動。</li><li>手機可按住地圖下方方向鍵。</li><li>對話時暫停移動，按行動選項繼續。</li></ul><h3>聲音與配音</h3><p>按「選擇同行角色」解鎖聲音。上方可獨立靜音音樂與配音。角色、NPC、旁白使用隨附的繁體中文合成語音，按「重播」可再聽一次。配音時音樂自動降低。</p><div class="settings"><label>音樂音量 <input id="bgm-volume" aria-label="音樂音量" type="range" min="0" max="1" step=".05" value="'+sound.volume+'"></label><label>配音音量 <input id="voice-volume" aria-label="配音音量" type="range" min="0" max="1" step=".05" value="'+sound.voiceVolume+'"></label><button id="test-audio">播放音樂／配音測試</button></div></div><div><h3>主線與結局</h3><details><summary>推理方法</summary><p>把物件記錄與目擊者說法放在一起：先查時間與來源，再提出假設，最後選出能同時支持假設的證據。選錯時可回到筆記查證；資訊不足仍可先通報。</p></details><p>三段推論各只能完成一次；關鍵物件需要相關目擊者的說法才能核對。推論與依據都成立才會記錄線索，錯誤推論會消耗少量體力。資訊與決策會影響結局；也請留意角色體力。想知道其他可能，就再踏上一次旅程。</p><h3>計時與排行榜</h3><p>進入校園開始計時，包含閱讀、教學、背景分頁時間，到結局停止。成功與普通結局分榜，依時間由快到慢排列。到達結局即自動保存；共用榜失敗可重新送出。本機榜只在這個瀏覽器；Supabase 可連線時可用共用榜。</p><h3>探索建議</h3><p>觀察物件、找人交談，也可以自行嘗試不同選擇。想要幫助時再展開任務欄的提示；結局會回顧這次旅程的安全知識。</p></div></div>');
 $('bgm-volume').oninput=e=>{sound.volume=Number(e.target.value);sound.duck(!sound.voice.paused);};$('voice-volume').oninput=e=>{sound.voiceVolume=Number(e.target.value);sound.voice.volume=sound.voiceVolume;};$('test-audio').onclick=()=>{sound.musicOn=true;$('music').textContent='♫ 音樂開';$('music').setAttribute('aria-pressed','true');sound.voiceOn=true;$('voice').textContent='配音開';$('voice').setAttribute('aria-pressed','true');sound.unlock();sound.speak('teacher');};};
+let rankViewOverride=null;
+// 手機瀏覽器若啟用「電腦版網站」，CSS viewport 可能被虛擬放大至 980px，
+// 因而漏掉 max-width:650px。改以實際裝置 screen.width 與 touch 狀態補強。
+function actualHandset(){
+ const smallScreen=typeof window.screen!=='undefined'&&Math.min(window.screen.width||9999,window.screen.height||9999)<=700;
+ const touch=!!navigator.maxTouchPoints||(typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches);
+ return smallScreen&&touch;
+}
+function applyRankView(){
+ const mobile=rankViewOverride===null?actualHandset()||window.innerWidth<=650:rankViewOverride==='mobile';
+ document.documentElement.classList.toggle('handset-rank-view',mobile);
+ const modal=$('modal');
+ modal.classList.toggle('rank-dialog',$('modal-title').textContent==='山海通關排行榜');
+ const toggle=$('rank-view-toggle');
+ if(toggle){toggle.textContent=mobile?'切換電腦表格':'切換手機卡片';toggle.setAttribute('aria-pressed',String(mobile));}
+}
+window.addEventListener('resize',()=>{if($('modal').open)applyRankView();});
 let rankSource=board.cloud?'cloud':'local',rankType='good';
 function rankTime(ms){return E.format(ms).split('.')[0]+'.'+String(ms%1000).padStart(3,'0');}
 function isPerfectRank(row){return row?.ending_type==='good'&&typeof row.run_id==='string'&&row.run_id.trim().startsWith('perfect-');}
@@ -86,11 +103,17 @@ function rankTable(rows){
  const cards='<div class="rank-mobile" role="list" aria-label="手機版排行榜">'+entries.map(r=>'<article class="rank-card '+(r.perfect?'perfect-rank-row':'')+'" role="listitem"><div class="rank-card-top"><span class="rank-place" aria-label="第'+r.place+'名">#'+r.place+'</span><strong class="rank-player">'+r.name+badge(r)+'</strong><span class="rank-time">'+r.time+'</span></div><div class="rank-card-meta"><span>角色：'+r.character+'</span><span>達成率：'+r.completion+'（'+r.clues+'）</span><span>日期：'+r.date+'</span></div></article>').join('')+'</div>';
  return table+cards;
 }
-function perfectLegend(){return '<p class="perfect-rank-legend"><span aria-hidden="true">✦</span> 金色名次卡與「隱藏完美結局」徽章代表達成山海守望者。沒有徽章的成功成績不代表未曾達成：舊版本沒有保存完美識別資料。</p>';}
+function perfectLegend(){return '<p class="perfect-rank-legend"><span aria-hidden="true">✦</span> 金色名次卡與「隱藏完美結局」徽章代表達成山海守望者（上方符號僅為標示範例）。100%線索不等於完美結局，還須完成七位NPC證詞、零錯誤推理與體力條件。舊版本成績未保存完美識別碼，無法事後自動判定。</p>';}
 function perfectRules(){
  return '<details class="perfect-rules"><summary>✦ 隱藏完美結局｜解鎖條件（難度提升）</summary><div class="perfect-rules-content"><p>達成「月潮之光・山海守望者」必須同時完成：</p><ol><li>校園、霧林、海岸三處物件都完成觀察，取得全部3條線索。</li><li>三場推理的「假設＋佐證」都在第一次提交時答對，不能重試。</li><li>找到並聽取7位NPC的證詞：林若棠、陳守安、林澄、羅景川、梅知夏、吳海岳、安予晴。</li><li>使用無線電通報專業救援、撤離至救援站時，仍保留至少65點體力。</li><li>拒絕闖越封鎖與獨自涉險，最後由專業隊伍完成救援。</li></ol><p>完美結局列入「成功結局」排行榜，以金色✦標記；依完成時間排名，不會額外加速或插隊。舊紀錄未儲存完美標記者，無法追溯辨認。</p><p>現實中若遇危險，應立即撤離與求援，不要為追求遊戲成就延誤救援。</p></div></details>';
 }
-async function ranks(){const token=++rankToken,source=rankSource,type=rankType;openModal('山海通關排行榜','<div class="rank-tabs"><button id="local-tab" aria-pressed="'+(source==='local')+'">本機榜</button><button id="cloud-tab" aria-pressed="'+(source==='cloud')+'">共用榜</button><button id="type-tab">'+(type==='good'?'成功結局':'普通結局')+' ▾</button><button id="refresh-ranks">重新整理</button></div><p id="rank-status" class="rank-status" role="status">讀取中…</p><div id="rank-table" class="table-wrap" tabindex="0" role="region" aria-label="排行榜名次"></div>' + perfectLegend() + perfectRules() + '<p class="fine">手機會以直式名次卡片顯示，電腦以表格顯示。普通結局先看線索達成率（線索數 ÷ 3），同達成率才比通關時間；成功結局依時間排名。</p><button id="retry-pending" class="hidden">重新送出待傳成績</button>');
+async function ranks(){const token=++rankToken,source=rankSource,type=rankType;openModal('山海通關排行榜','<div class="rank-tabs"><button id="local-tab" aria-pressed="'+(source==='local')+'">本機榜</button><button id="cloud-tab" aria-pressed="'+(source==='cloud')+'">共用榜</button><button id="type-tab">'+(type==='good'?'成功結局':'普通結局')+' ▾</button><button id="refresh-ranks">重新整理</button><button id="rank-view-toggle" aria-pressed="false">切換手機卡片</button></div><p id="rank-status" class="rank-status" role="status">讀取中…</p><div id="rank-table" class="table-wrap" tabindex="0" role="region" aria-label="排行榜名次"></div>' + perfectLegend() + perfectRules() + '<p class="fine">手機會以直式名次卡片顯示，電腦以表格顯示。普通結局先看線索達成率（線索數 ÷ 3），同達成率才比通關時間；成功結局依時間排名。</p><button id="retry-pending" class="hidden">重新送出待傳成績</button>');
+applyRankView();
+$('rank-view-toggle').onclick=()=>{
+ const visible=document.documentElement.classList.contains('handset-rank-view');
+ rankViewOverride=visible?'desktop':'mobile';
+ applyRankView();
+};
 const active=()=>token===rankToken&&$('modal').open&&!!$('rank-status');
 $('local-tab').onclick=()=>{rankSource='local';ranks();};$('cloud-tab').onclick=()=>{rankSource='cloud';ranks();};$('type-tab').onclick=()=>{rankType=rankType==='good'?'normal':'good';ranks();};$('refresh-ranks').onclick=ranks;
 const pending=board.pending().length;$('retry-pending').classList.toggle('hidden',!board.cloud||!pending);$('retry-pending').textContent='重新送出待傳成績（'+pending+'）';
