@@ -34,3 +34,9 @@
  .rank-status{line-height:1.6;font-size:13px;overflow-wrap:anywhere}
 }
 @media(max-width:350px){#rank-table .rank-time{font-size:15px}.rank-card-meta{font-size:11px}}
+
+/* 隱藏完美結局獨立視覺：原創山海月光與守護徽章 */
+#ending.perfect-ending .ending-visual{border:2px solid #f6d68b;background:radial-gradient(circle at 50% 16%,rgba(255,241,179,.42),transparent 43%),linear-gradient(145deg,rgba(12,51,65,.28),rgba(9,24,42,.65)),url("assets/hero.png") center/cover;box-shadow:0 0 65px rgba(244,207,120,.35),inset 0 0 75px rgba(237,205,145,.2)}
+#ending.perfect-ending #ending-type{color:#ffe0a1;letter-spacing:.11em;font-weight:800}
+#ending.perfect-ending #ending-title{color:#ffe5aa;text-shadow:0 0 26px rgba(241,193,85,.28)}
+#ending.perfect-ending .ending-stats span:last-child{background:linear-gradient(135deg,#8c611f,#c69d52);color:#fff7e1;font-weight:700;border:1px solid #f5dfad}
