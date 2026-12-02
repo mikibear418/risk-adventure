@@ -21,10 +21,52 @@ function investigate(which){const q=D.mysteries[which];E.observe(state,which);hu
 function hypotheses(which){const q=D.mysteries[which];say(q.title,q.question);choices([...E.order(state,q.hypotheses,which+'hypothesis').map(o=>({text:o.text,action:()=>supporting(which,o.id)})),{text:'返回物件觀察',action:()=>investigate(which)}]);}
 function supporting(which,hypothesis){const q=D.mysteries[which],chosen=q.hypotheses.find(o=>o.id===hypothesis);say('推論依據','你的假設：'+chosen.text+'\n\n哪一組已取得的證據能支持這項假設？');choices([...E.order(state,q.supports,which+'support').map(o=>({text:o.text,action:()=>resolveReasoning(which,hypothesis,o.id)})),{text:'重新選擇假設',action:()=>hypotheses(which)}]);}
 function resolveReasoning(which,hypothesis,support){const q=D.mysteries[which],result=E.deduce(state,which,hypothesis,support);hud();if(state.energy<=0){finish('stop');return;}say(result==='solved'?'推論已記錄':'還有一處對不上',result==='solved'?q.reflection:q.retry);choices([{text:result==='solved'?'帶著推論繼續探索':'回看觀察與證詞',action:result==='solved'?closeTalk:()=>investigate(which)}]);}
-function interact(entity){if(screen!=='game'||state.ending||dialogueOpen)return;const n=entity||nearest();if(!n)return;sound.stopVoice();if(n.type==='npc'){const p=D.people[n.id];if(!state.met.includes(n.id)){state.met.push(n.id);state.notes.push(p.name+'：'+p.text);hud();}say(p.name+' · '+p.role,p.text,p.voice,p.sprite);
-if(n.id==='stranger'){sound.setTrack('danger');choices([{text:'把他的說法交給現場人員核對',action:()=>{state.notes.push('待核對：旅人以時間壓力要求跳過第三方查證。');closeTalk();hud();}},{text:'先依他的路線穿過圍籬',action:()=>finish('bad')},{text:'保留這份說法，繼續觀察',action:closeTalk}]);}
-else if(n.id==='commander'){choices([{text:'完成回報，結束冒險',action:()=>finish(state.pendingEnding||'normal')},{text:'我還想看看救援站',action:closeTalk}]);}
-else choices([{text:'記住建議，回到探索',action:closeTalk}]);return;}
+function npcRiskStart(id){
+ const p=D.people[id],q=p.riskQuiz;
+ if(!q){say(p.name+' · '+p.role,p.text,p.voice,p.sprite);choices([{text:'結束對話',action:closeTalk}]);return;}
+ if(state.npcQuizSolved?.includes(id)){
+  say(p.name+' · 已完成風險推理',p.text+'\n\n【已解鎖的完整提示】'+q.hint,null,p.sprite);
+  const next=[{text:'將提示記在筆記裡，繼續探索',action:closeTalk}];
+  if(id==='commander')next.unshift({text:'確認救援結果，完成回報',action:()=>finish(state.pendingEnding||'normal')});
+  if(id==='stranger')next.push({text:'拒絕核對，擅闖封鎖路線（高風險）',danger:true,action:()=>finish('bad')});
+  choices(next);return;
+ }
+ say(p.name+' · '+p.role,p.text+'\n\n這段證詞有尚待判斷的風險。先完成互動推理，才會取得可用的提示；猜錯扣 10 點體力。',p.voice,p.sprite);
+ const actions=[
+  {text:'開始風險推理｜'+q.kind,action:()=>npcRiskQuestion(id)},
+  {text:'先去觀察其他線索，稍後再問',action:closeTalk}
+ ];
+ if(id==='commander')actions.push({text:'已有足夠資訊，現在完成救援回報',action:()=>finish(state.pendingEnding||'normal')});
+ if(id==='stranger')actions.push({text:'直接跟隨陌生人翻越圍籬（高風險）',danger:true,action:()=>finish('bad')});
+ choices(actions);
+}
+function npcRiskQuestion(id){
+ const p=D.people[id],q=p.riskQuiz;
+ say(p.name+'｜風險推理：'+q.kind,p.text+'\n\n【推理問題】'+q.question+'\n\n請選擇最能根據現有證據、同時降低風險的判斷。',null,p.sprite);
+ choices([...E.order(state,q.options,'risk-'+id).map(opt=>({text:opt.text,action:()=>npcRiskAnswer(id,opt.id)})),{text:'暫不作答，回到證詞',action:()=>npcRiskStart(id)}]);
+}
+function npcRiskAnswer(id,choiceId){
+ const p=D.people[id],q=p.riskQuiz,result=E.solveNpcRisk(state,id,choiceId);
+ if(result.status==='invalid')return npcRiskStart(id);
+ hud();
+ if(result.status==='correct'||result.status==='already'){
+  sound.setTrack(state.scene);
+  say(p.name+'｜推理正確 · 提示已解鎖',
+   '【你的選擇為何合理】'+result.feedback+'\n\n【NPC 補充的關鍵提示】'+q.hint+'\n\n【風險管理回顧】這是一項「'+q.kind+'」的問題。應區分已確認與待確認的資訊，不因急迫就越過安全界線。'+(result.status==='correct'?'\n\n✓ 已記錄證詞與提示；目前體力 '+Math.ceil(state.energy)+'。':''),
+   null,p.sprite);
+  const actions=[{text:'了解，收起筆記繼續探索',action:closeTalk}];
+  if(id==='commander')actions.unshift({text:'帶著正確結論完成救援回報',action:()=>finish(state.pendingEnding||'normal')});
+  choices(actions);
+  return;
+ }
+ if(state.energy<=0){finish('stop');return;}
+ sound.setTrack('danger');
+ say(p.name+'｜推理需要修正 · 體力 -10',
+ '【這次判斷遺漏了什麼】'+result.feedback+'\n\n【風險後果】未核對就採用這項判斷，可能讓隊伍暴露在「'+q.kind+'」中。已扣除 10 點體力，剩餘 '+Math.ceil(state.energy)+' 點。\n\n【再次思考】回到我剛剛提到的時間、位置、證據來源及環境變化。你可以重試，但只有答對才能解鎖完整提示。',
+ null,p.sprite);
+ choices([{text:'重新比較三個選項（再答錯仍扣 10 點）',action:()=>npcRiskQuestion(id)},{text:'先離開，尋找其他證據',action:closeTalk}]);
+}
+function interact(entity){if(screen!=='game'||state.ending||dialogueOpen)return;const n=entity||nearest();if(!n)return;sound.stopVoice();if(n.type==='npc'){npcRiskStart(n.id);return;}
 switch(n.id){
 case 'board':investigate(state.scene==='station'?'sea':'school');if(state.scene==='station'){say('結案紀錄','完整資訊讓救援更有效率。請向江岑隊長回報。');choices([{text:'回到救援站',action:closeTalk}]);}break;
 case 'marker':investigate('mountain');break;case 'bag':investigate('sea');break;
