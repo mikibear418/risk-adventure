@@ -1,7 +1,7 @@
 /* Browser regression: npm's Playwright package must be available; uses installed Chrome. */
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),{spawn}=require('node:child_process'),path=require('node:path'),fs=require('node:fs');
 const root=path.join(__dirname,'..'),port=4187,base='http://127.0.0.1:'+port;
-const fixture=(id,ms,name='測試旅人',type='good')=>({run_id:id,player_name:name,character_name:'澤見蒼真',ending_type:type,clear_time_ms:ms,clues_collected:type==='good'?3:1,created_at:'2026-11-12T00:00:00.000Z'});
+const fixture=(id,ms,name='測試旅人',type='good')=>({run_id:id,player_name:name,character_name:'澤見蒼真',ending_type:type,clear_time_ms:ms,clues_collected:type==='good'?3:1,created_at:'2026-12-04T00:00:00.000Z'});
 (async()=>{const server=spawn(process.execPath,['server.cjs'],{cwd:root,env:{...process.env,PORT:String(port)},stdio:'pipe'});let browser;const passed=[],errors=[];try{
 await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject);server.once('exit',code=>reject(Error('server exit '+code)));});
 browser=await chromium.launch({channel:'chrome',headless:true});const context=await browser.newContext({viewport:{width:1280,height:900}}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
