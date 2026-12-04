@@ -132,3 +132,11 @@ html.handset-rank-view .rank-dialog #rank-table .rank-card-metrics strong{font-s
 .failed-rank-legend{border-radius:10px;border:1px solid #ad8271;background:#483b3a;color:#ffdfcd;font-size:13px;line-height:1.75;padding:12px 14px;margin:12px 0}
 #ending .failed-ending-stat{border:1px solid #d09b7d;background:#734338;color:#ffecd9;font-weight:750}
 @media(max-width:650px){#rank-table .failed-rank-badge{margin:7px 0 0;display:flex;width:max-content;max-width:100%}.failed-rank-legend{font-size:13px;line-height:1.7}}
+
+/* v4.4 複選式風險事件：在手機上清楚呈現已選條件與迷思陷阱 */
+.risk-selection-info{padding:10px 12px;background:#1b4c56;border:1px solid #79b8bd;border-radius:9px;color:#e4f6eb;font-weight:650;font-size:14px;line-height:1.8;margin:10px 0}
+#choices .risk-choice{position:relative;padding:14px 16px;border:1px solid #749396;border-radius:10px;line-height:1.75;min-height:54px;font-size:14px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+#choices .risk-choice[aria-pressed="true"]{border:2px solid #ffdc94;background:#39565b;color:#fff4d5;box-shadow:inset 0 0 0 1px #e6cf99}
+#choices .risk-commit{display:block;width:100%;min-height:52px;margin:13px 0 9px;border-radius:10px;line-height:1.5}
+#choices .risk-commit:disabled{opacity:.55}
+@media(max-width:650px){#choices .risk-choice{font-size:15px;padding:15px 13px;min-height:58px}.risk-selection-info{font-size:13px}#choices .risk-commit{font-size:16px;min-height:55px}}
