@@ -1,7 +1,7 @@
 (function(g){
 const D=typeof module!=='undefined'?require('./data.js'):g.GameData;
 const clueNames={school:'官方天氣與潮汐紀錄',mountain:'標示步道與返回方向',sea:'學生姓名與洞口位置'};
-function create(name,character,now=0){return {name:String(name).trim().slice(0,12)||'旅人',character,scene:'school',energy:80,clues:[],notes:[],met:[],skillScenes:[],observed:[],attempts:{},npcQuizAttempts:{},npcQuizSolved:[],startedAt:now,elapsedMs:0,ending:null,pendingEnding:null,speedUntil:0,lightUntil:0,saved:false};}
+function create(name,character,now=0){return {name:String(name).trim().slice(0,12)||'旅人',character,scene:'school',energy:80,clues:[],notes:[],met:[],skillScenes:[],observed:[],attempts:{},npcQuizAttempts:{},npcQuizSolved:[],riskEventCleared:[],riskEventProgress:{},riskEventFailures:{},startedAt:now,elapsedMs:0,ending:null,pendingEnding:null,speedUntil:0,lightUntil:0,saved:false};}
 function collect(s,scene){if(!s.clues.includes(scene)){s.clues.push(scene);s.notes.push(clueNames[scene]);s.energy=Math.max(0,s.energy-2);return true;}return false;}
 function enter(s,scene){if(s.ending||!D.scenes[scene])return false;s.scene=scene;return true;}
 function useSkill(s,now=0){if(s.ending||s.skillScenes.includes(s.scene))return false;s.skillScenes.push(s.scene);const c=D.characters.find(x=>x.id===s.character);const amount=[6,5,12,25,8,18,10,15,18,8][c.sprite];s.energy=Math.min(100,s.energy+amount);if(c.sprite===1)s.speedUntil=now+20000;if(c.sprite===9)s.lightUntil=now+25000;return c.skill+'：'+D.scenes[s.scene].hint;}
@@ -51,7 +51,36 @@ function solveNpcRisk(s,id,choiceId){
  s.notes.push(npc.name+'｜風險推理通過：'+option.feedback+' 提示：'+q.hint);
  return {status:'correct',feedback:option.feedback,hint:q.hint,attempt:s.npcQuizAttempts[id]};
 }
+// 風險事件採兩階段複選：只有剛好選齊所有安全條件、且沒有迷思選項才能過關。
+// 未完成第一階段不得跳第二階段；答錯扣10點體力並從該事件第一階段重新判斷。
+function riskEventStep(s,id){
+ const ev=D.riskEvents?.[id],progress=s.riskEventProgress?.[id]||0;
+ return ev&&progress<ev.steps.length?{index:progress,step:ev.steps[progress],total:ev.steps.length}:null;
+}
+function resolveRiskEvent(s,id,choices){
+ const ev=D.riskEvents?.[id];
+ if(!ev||s.ending)return {status:'invalid'};
+ s.riskEventCleared=s.riskEventCleared||[];
+ s.riskEventProgress=s.riskEventProgress||{};
+ s.riskEventFailures=s.riskEventFailures||{};
+ if(s.riskEventCleared.includes(id))return {status:'already',lesson:ev.lesson};
+ const index=s.riskEventProgress[id]||0,step=ev.steps[index];
+ if(!step||!Array.isArray(choices)||choices.length===0||new Set(choices).size!==choices.length||choices.some(key=>!step.options.some(o=>o.id===key)))return {status:'invalid'};
+ const chosen=new Set(choices),correct=step.options.filter(o=>o.correct),missing=correct.filter(o=>!chosen.has(o.id)),traps=step.options.filter(o=>chosen.has(o.id)&&!o.correct);
+ if(missing.length||traps.length){
+   s.energy=Math.max(0,s.energy-10);
+   s.riskEventFailures[id]++;
+   s.riskEventProgress[id]=0;
+   const flaws=[...missing.map(o=>'未具備條件：'+o.text+'。'+o.why),...traps.map(o=>'迷思陷阱：'+o.text+'。'+o.why)];
+   return {status:'retry',loss:10,energy:s.energy,flaws,attempts:s.riskEventFailures[id],index};
+ }
+ s.riskEventProgress[id]=index+1;
+ if(s.riskEventProgress[id]<ev.steps.length)return {status:'next',index:s.riskEventProgress[id],why:correct.map(o=>o.why)};
+ s.riskEventCleared.push(id);
+ s.notes.push('成功脫離【'+ev.title+'】：'+ev.lesson);
+ return {status:'survived',lesson:ev.lesson,success:ev.success,why:correct.map(o=>o.why)};
+}
 function order(s,items,salt=''){let hash=0;for(const ch of (s.runId||s.name)+salt)hash=(hash*31+ch.charCodeAt(0))>>>0;const offset=hash%items.length,rows=items.slice(offset).concat(items.slice(0,offset));return hash&4?rows.reverse():rows;}
 
-const api={create,observe,canReason,deduce,order,collect,enter,useSkill,drain,finish,rescue,canPerfect,accuracyPoints,solveNpcRisk,PERFECT_REQUIRED_NPCS,PERFECT_MIN_ENERGY,score,format,canStand};if(typeof module!=='undefined')module.exports=api;else g.GameEngine=api;
+const api={create,observe,canReason,deduce,order,collect,enter,useSkill,drain,finish,rescue,canPerfect,accuracyPoints,solveNpcRisk,riskEventStep,resolveRiskEvent,PERFECT_REQUIRED_NPCS,PERFECT_MIN_ENERGY,score,format,canStand};if(typeof module!=='undefined')module.exports=api;else g.GameEngine=api;
 })(typeof window!=='undefined'?window:globalThis);
