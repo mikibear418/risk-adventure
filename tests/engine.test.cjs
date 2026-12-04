@@ -122,3 +122,58 @@ test('途中耗盡體力中止也有獨立可辨識之排名資料',()=>{
  assert.equal(r.clear_time_ms,37000);
  assert.equal(r.run_id,'stop-acc0-run-stop-by-energy-123');
 });
+
+test('6種自然與人為複合風險事件均具有兩階段各5選項及迷思陷阱',()=>{
+ assert.deepEqual(Object.keys(D.riskEvents).sort(),['barrier','cave','fire','flood','quake','ridge']);
+ for(const [id,event] of Object.entries(D.riskEvents)){
+  assert.equal(event.steps.length,2,id);
+  for(const step of event.steps){
+   assert.equal(step.options.length,5,id);
+   assert.equal(step.options.filter(x=>x.correct).length,3,id);
+   assert.equal(step.options.filter(x=>!x.correct).length,2,id);
+   assert.ok(step.options.every(x=>x.why&&x.why.length>10));
+  }
+ }
+});
+test('每一風險事件必須複選完整安全條件，才能兩階段平安脫離',()=>{
+ for(const [id,ev] of Object.entries(D.riskEvents)){
+  const s=E.create('學生','soma',0);const first=ev.steps[0].options.filter(x=>x.correct).map(x=>x.id);
+  assert.equal(E.resolveRiskEvent(s,id,first).status,'next',id);
+  assert.equal(E.riskEventStep(s,id).index,1,id);
+  const second=ev.steps[1].options.filter(x=>x.correct).map(x=>x.id);
+  const r=E.resolveRiskEvent(s,id,second);
+  assert.equal(r.status,'survived',id);assert.ok(s.riskEventCleared.includes(id));
+  assert.ok(s.notes.some(n=>n.includes(ev.title)));
+  const after=E.resolveRiskEvent(s,id,second);
+  assert.equal(after.status,'already');assert.equal(s.energy,80);
+ }
+});
+test('誤選迷思與漏選都扣10體力、清空階段並強制重新闖關',()=>{
+ const s=E.create('學生','soma',0),id='fire',ev=D.riskEvents[id];
+ const correct=ev.steps[0].options.filter(x=>x.correct).map(x=>x.id);
+ assert.equal(E.resolveRiskEvent(s,id,correct).status,'next');
+ const wrong=ev.steps[1].options.filter(x=>x.correct).map(x=>x.id);
+ wrong.push(ev.steps[1].options.find(x=>!x.correct).id);
+ const r=E.resolveRiskEvent(s,id,wrong);
+ assert.equal(r.status,'retry');
+ assert.equal(r.loss,10);assert.equal(s.energy,70);
+ assert.equal(E.riskEventStep(s,id).index,0);
+ assert.ok(r.flaws.some(x=>x.includes('迷思陷阱')));
+ assert.equal(E.resolveRiskEvent(s,id,correct.slice(0,2)).status,'retry');
+ assert.equal(s.energy,60);assert.equal(s.riskEventFailures.fire,2);
+});
+test('不可用空白選擇、重複選擇或不存在的道具跳關',()=>{
+ const s=E.create('學生','soma',0);
+ for(const values of [[],['a','a'],['z']]){
+  assert.equal(E.resolveRiskEvent(s,'quake',values).status,'invalid');
+  assert.equal(s.energy,80);
+  assert.equal(E.riskEventStep(s,'quake').index,0);
+ }
+});
+test('風險關卡體力不低於零且能進入既有冒險中止結局',()=>{
+ const s=E.create('學生','soma',0),id='cave',bad=D.riskEvents[id].steps[0].options.find(x=>!x.correct).id;
+ for(let i=0;i<9;i++)E.resolveRiskEvent(s,id,[bad]);
+ assert.equal(s.energy,0);
+ assert.equal(E.finish(s,'stop',10000),true);
+ assert.equal(E.resolveRiskEvent(s,id,['a']).status,'invalid');
+});
