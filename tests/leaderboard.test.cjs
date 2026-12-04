@@ -105,3 +105,25 @@ test('第三榜雲端查詢使用 failed 類型，不會修改原分榜',async()
  await b.list('cloud','failed');
  assert.ok(urls[0].includes('ending_type=eq.failed'));
 });
+
+test('12/4 前的歷史紀錄不再進榜、當天 00:00（台灣時間）仍保留',async()=>{
+ const c=setup(),b=new c.api.Board({});
+ const old={...r('acc2-legacy-dec3-123',10000),created_at:'2026-12-03T15:59:59.999Z'};
+ const boundary={...r('acc2-dec4-boundary-123',12000),created_at:'2026-12-03T16:00:00.000Z'};
+ const after={...r('acc2-dec4-later-123',15000),created_at:'2026-12-04T15:00:00.000Z'};
+ c.mem.set('shanhai-v3-scores',JSON.stringify([old,boundary,after]));
+ const ranked=await b.list('local','good');
+ assert.equal(ranked.length,2);
+ assert.ok(ranked.every(x=>x.run_id!==old.run_id));
+ assert.ok(ranked.some(x=>x.run_id===boundary.run_id));
+ assert.ok(ranked.some(x=>x.run_id===after.run_id));
+ assert.equal(c.api.valid(old),false);
+});
+test('12/4 前的待傳舊成績不會重新寫入雲端',async()=>{
+ const c=setup(),b=new c.api.Board({});
+ c.mem.set('shanhai-v3-scores-pending',JSON.stringify([
+  {...r('acc1-old-pending-123'),created_at:'2026-12-03T15:59:59Z'}
+ ]));
+ assert.equal(b.pending().length,0);
+ assert.equal(JSON.parse(c.mem.get('shanhai-v3-scores-pending')).length,0);
+});
