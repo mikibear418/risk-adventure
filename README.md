@@ -1,3 +1,13 @@
+# v4.5 手機與電腦共用存檔
+
+已新增同帳號跨裝置接續、手動存讀、適當自動儲存、個別學生資料隔離與版本衝突防護。
+
+**正式 Supabase 更新待執行。** 此次無 `tbndfsjegnrignnigmmm` 管理權限，未改動任何遠端資料庫。請先閱讀 [雲端存檔啟用與操作說明](CLOUD-SAVE.md)，再由該專案管理者執行 [待執行 SQL](supabase-cloud-save.sql)。[測試記錄](TEST-REPORT-v4.5.md) 列出已驗證與待驗證範圍。
+
+以下保留先前版本說明。
+
+---
+
 # 潮痕月影：山海異聞錄 v4.4
 
 遊戲網址：https://mikibear418.github.io/risk-adventure/
@@ -103,3 +113,4 @@
 WASD／方向鍵、E互動、空白鍵技能；觸控可點地面或用方向鍵。音樂／配音在開始後解鎖。素材與授權見 LICENSES.md、VOICE-CAST.md。
 
 本次驗證見 TEST-REPORT-v3.3.md；歷史排行榜驗證見 TEST-REPORT-v3.2.2.md。
+

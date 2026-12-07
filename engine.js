@@ -1,8 +1,8 @@
 (function(g){
 const D=typeof module!=='undefined'?require('./data.js'):g.GameData;
 const clueNames={school:'官方天氣與潮汐紀錄',mountain:'標示步道與返回方向',sea:'學生姓名與洞口位置'};
-function create(name,character,now=0){return {name:String(name).trim().slice(0,12)||'旅人',character,scene:'school',energy:80,clues:[],notes:[],met:[],skillScenes:[],observed:[],attempts:{},npcQuizAttempts:{},npcQuizSolved:[],riskEventCleared:[],riskEventProgress:{},riskEventFailures:{},startedAt:now,elapsedMs:0,ending:null,pendingEnding:null,speedUntil:0,lightUntil:0,saved:false};}
-function collect(s,scene){if(!s.clues.includes(scene)){s.clues.push(scene);s.notes.push(clueNames[scene]);s.energy=Math.max(0,s.energy-2);return true;}return false;}
+function create(name,character,now=0){return {name:String(name).trim().slice(0,12)||'旅人',character,scene:'school',energy:80,clues:[],notes:[],met:[],skillScenes:[],observed:[],attempts:{},npcQuizAttempts:{},npcQuizSolved:[],riskEventCleared:[],riskEventProgress:{},riskEventFailures:{},inventory:[],levelRecords:[],activeRiskEvent:null,riskSelections:{},startedAt:now,elapsedMs:0,ending:null,pendingEnding:null,speedUntil:0,lightUntil:0,saved:false};}
+function collect(s,scene){if(!s.clues.includes(scene)){s.clues.push(scene);s.notes.push(clueNames[scene]);s.inventory=s.inventory||[];s.inventory.push({id:'evidence-'+scene,name:clueNames[scene],quantity:1});s.levelRecords=s.levelRecords||[];s.levelRecords.push({id:'mystery-'+scene,status:'solved',attempts:s.attempts[scene]||0});s.energy=Math.max(0,s.energy-2);return true;}return false;}
 function enter(s,scene){if(s.ending||!D.scenes[scene])return false;s.scene=scene;return true;}
 function useSkill(s,now=0){if(s.ending||s.skillScenes.includes(s.scene))return false;s.skillScenes.push(s.scene);const c=D.characters.find(x=>x.id===s.character);const amount=[6,5,12,25,8,18,10,15,18,8][c.sprite];s.energy=Math.min(100,s.energy+amount);if(c.sprite===1)s.speedUntil=now+20000;if(c.sprite===9)s.lightUntil=now+25000;return c.skill+'：'+D.scenes[s.scene].hint;}
 function drain(s,seconds){const c=D.characters.find(x=>x.id===s.character);let rate=.65;if(c.sprite===4||(c.sprite===2&&s.scene==='mountain')||(c.sprite===8&&['mountain','sea'].includes(s.scene)))rate*=.5;s.energy=Math.max(0,s.energy-seconds*rate);return s.energy;}
@@ -69,7 +69,7 @@ function resolveRiskEvent(s,id,choices){
  const chosen=new Set(choices),correct=step.options.filter(o=>o.correct),missing=correct.filter(o=>!chosen.has(o.id)),traps=step.options.filter(o=>chosen.has(o.id)&&!o.correct);
  if(missing.length||traps.length){
    s.energy=Math.max(0,s.energy-10);
-   s.riskEventFailures[id]++;
+   s.riskEventFailures[id]=(s.riskEventFailures[id]||0)+1;
    s.riskEventProgress[id]=0;
    const flaws=[...missing.map(o=>'未具備條件：'+o.text+'。'+o.why),...traps.map(o=>'迷思陷阱：'+o.text+'。'+o.why)];
    return {status:'retry',loss:10,energy:s.energy,flaws,attempts:s.riskEventFailures[id],index};
@@ -77,6 +77,8 @@ function resolveRiskEvent(s,id,choices){
  s.riskEventProgress[id]=index+1;
  if(s.riskEventProgress[id]<ev.steps.length)return {status:'next',index:s.riskEventProgress[id],why:correct.map(o=>o.why)};
  s.riskEventCleared.push(id);
+ s.levelRecords=s.levelRecords||[];
+ s.levelRecords.push({id:'risk-'+id,status:'survived',failures:s.riskEventFailures[id]||0});
  s.notes.push('成功脫離【'+ev.title+'】：'+ev.lesson);
  return {status:'survived',lesson:ev.lesson,success:ev.success,why:correct.map(o=>o.why)};
 }

@@ -11,10 +11,10 @@ function setSprite(el,i){el.style.cssText=spriteStyle(i);}
 function show(id){screen=id;for(const el of document.querySelectorAll('.screen'))el.classList.toggle('hidden',el.id!==id);keys.clear();path=[];autoEntity=null;window.scrollTo(0,0);}
 function choices(items){$('choices').replaceChildren();for(const item of items){const b=document.createElement('button');b.type='button';b.className='choice'+(item.danger?' danger':'');b.textContent=item.text;b.disabled=!!item.disabled;b.onclick=item.action;$('choices').append(b);}}
 function say(title,text,voiceId=null,index=null){dialogueOpen=true;keys.clear();path=[];autoEntity=null;$('dialogue').innerHTML=(index===null?'':'<div class="sprite npc-face" style="'+spriteStyle(index)+'"></div>')+'<strong class="speaker">'+esc(title)+'</strong><p class="dialogue-text">'+esc(text)+'</p>';$('replay').classList.toggle('hidden',!voiceId);if(voiceId)sound.speak(voiceId);else sound.stopVoice();}
-function closeTalk(){dialogueOpen=false;sound.stopVoice();sound.setTrack(state.scene);$('dialogue').innerHTML='<strong class="speaker">探索日誌</strong><p>'+esc(D.scenes[state.scene].intro)+'</p>';$('replay').classList.add('hidden');choices([]);$('world').focus({preventScroll:true});}
-function hud(){if(!state)return;const c=D.characters.find(x=>x.id===state.character);$('weather').textContent=D.scenes[state.scene].weather;$('energy').textContent=Math.ceil(state.energy);$('energy-meter').value=state.energy;$('clues').textContent=state.clues.length+' / 3';$('timer').textContent=E.format(state.ending?state.elapsedMs:performance.now()-state.startedAt);$('skill').disabled=state.skillScenes.includes(state.scene)||!!state.ending||dialogueOpen;$('skill').textContent=state.skillScenes.includes(state.scene)?'✓ 本場景已使用技能':'空白鍵 · '+c.skill;$('notes').innerHTML=state.notes.length?state.notes.map(n=>'<li>'+esc(n)+'</li>').join(''):'<li>還沒有調查線索。</li>';}
+function closeTalk(){if(state)state.activeRiskEvent=null;dialogueOpen=false;sound.stopVoice();sound.setTrack(state.scene);$('dialogue').innerHTML='<strong class="speaker">探索日誌</strong><p>'+esc(D.scenes[state.scene].intro)+'</p>';$('replay').classList.add('hidden');choices([]);$('world').focus({preventScroll:true});}
+function hud(){if(!state)return;$('inventory').innerHTML=(state.inventory||[]).map(item=>'<li>'+esc(item.name||item.id)+' × '+esc(item.quantity||1)+'</li>').join('')||'<li>尚未取得證據物品</li>';$('level-records').innerHTML=(state.levelRecords||[]).map(r=>'<li>'+esc(r.id.startsWith('risk-')?D.riskEvents[r.id.slice(5)]?.title||r.id:D.mysteries[r.id.slice(8)]?.title||r.id)+'：已通過'+'</li>').join('')||'<li>尚無通關紀錄</li>';const c=D.characters.find(x=>x.id===state.character);$('weather').textContent=D.scenes[state.scene].weather;$('energy').textContent=Math.ceil(state.energy);$('energy-meter').value=state.energy;$('clues').textContent=state.clues.length+' / 3';$('timer').textContent=E.format(state.ending?state.elapsedMs:performance.now()-state.startedAt);$('skill').disabled=state.skillScenes.includes(state.scene)||!!state.ending||dialogueOpen;$('skill').textContent=state.skillScenes.includes(state.scene)?'✓ 本場景已使用技能':'空白鍵 · '+c.skill;$('notes').innerHTML=state.notes.length?state.notes.map(n=>'<li>'+esc(n)+'</li>').join(''):'<li>還沒有調查線索。</li>';}
 function enterScene(id){E.enter(state,id);player={x:120,y:490,face:1};path=[];autoEntity=null;lastNear='';const s=D.scenes[id];$('chapter').textContent=s.chapter;$('scene-title').textContent=s.title;$('world-label').textContent=s.name;$('quest').textContent=s.objective;$('optional-hint').textContent=s.quest;$('optional-help').open=false;const c=D.characters.find(x=>x.id===state.character);$('companion-name').textContent=c.name;setSprite($('companion-sprite'),c.sprite);$('skill-hint').textContent=c.description;show('game');say(s.name,s.intro,'scene-'+id);dialogueOpen=false;choices([]);$('world').focus({preventScroll:true});sound.setTrack(id);hud();}
-function finish(type){if(!E.finish(state,type,performance.now()))return;sound.stopVoice();sound.setTrack(['good','perfect'].includes(type)?'good':'sad');const e=D.endings[type];$('ending-type').textContent=e.label;$('ending-title').textContent=e.title;$('ending-story').textContent=state.name+'，'+e.text;$('knowledge').textContent=e.knowledge;const c=D.characters.find(x=>x.id===state.character);setSprite($('ending-sprite'),c.sprite);$('ending-stats').innerHTML='<span>'+esc(c.name)+'</span><span>時間 '+E.format(state.elapsedMs)+'</span><span>線索 '+state.clues.length+'/3</span><span>體力 '+Math.ceil(state.energy)+'</span>'+(type==='perfect'?'<span class="perfect-achievement-stat">✦ 山海守望者 · 隱藏成就解鎖</span>':type==='bad'?'<span class="failed-ending-stat">⚠ 危險冒進 · 失敗紀錄</span>':type==='stop'?'<span class="failed-ending-stat">⚑ 體力耗盡／冒險中止</span>':'');$('submit-score').classList.toggle('hidden',!['perfect','good','normal','bad','stop'].includes(type));$('submit-score').disabled=false;$('save-status').textContent='';$('submit-score').textContent='儲存通關成績';$('ending').classList.toggle('perfect-ending',type==='perfect');let achievement=$('perfect-achievement-banner');if(!achievement){achievement=document.createElement('div');achievement.id='perfect-achievement-banner';achievement.className='perfect-achievement-banner';achievement.setAttribute('role','status');$('ending-type').insertAdjacentElement('afterend',achievement);}achievement.hidden=type!=='perfect';achievement.innerHTML=type==='perfect'?'<span class="perfect-achievement-emblem" aria-hidden="true">✦</span><span><strong>SECRET PERFECT ENDING</strong><small>山海守望者 · 隱藏完美結局達成</small></span>':'';show('ending');if(type!=='perfect')sound.speak('ending-'+type);if(['perfect','good','normal','bad','stop'].includes(type))persistScore(state);}
+function finish(type,restored=false){if(!restored&&!E.finish(state,type,performance.now()))return;sound.stopVoice();sound.setTrack(['good','perfect'].includes(type)?'good':'sad');const e=D.endings[type];$('ending-type').textContent=e.label;$('ending-title').textContent=e.title;$('ending-story').textContent=state.name+'，'+e.text;$('knowledge').textContent=e.knowledge;const c=D.characters.find(x=>x.id===state.character);setSprite($('ending-sprite'),c.sprite);$('ending-stats').innerHTML='<span>'+esc(c.name)+'</span><span>時間 '+E.format(state.elapsedMs)+'</span><span>線索 '+state.clues.length+'/3</span><span>體力 '+Math.ceil(state.energy)+'</span>'+(type==='perfect'?'<span class="perfect-achievement-stat">✦ 山海守望者 · 隱藏成就解鎖</span>':type==='bad'?'<span class="failed-ending-stat">⚠ 危險冒進 · 失敗紀錄</span>':type==='stop'?'<span class="failed-ending-stat">⚑ 體力耗盡／冒險中止</span>':'');$('submit-score').classList.toggle('hidden',!['perfect','good','normal','bad','stop'].includes(type));$('submit-score').disabled=false;$('save-status').textContent='';$('submit-score').textContent='儲存通關成績';$('ending').classList.toggle('perfect-ending',type==='perfect');let achievement=$('perfect-achievement-banner');if(!achievement){achievement=document.createElement('div');achievement.id='perfect-achievement-banner';achievement.className='perfect-achievement-banner';achievement.setAttribute('role','status');$('ending-type').insertAdjacentElement('afterend',achievement);}achievement.hidden=type!=='perfect';achievement.innerHTML=type==='perfect'?'<span class="perfect-achievement-emblem" aria-hidden="true">✦</span><span><strong>SECRET PERFECT ENDING</strong><small>山海守望者 · 隱藏完美結局達成</small></span>':'';show('ending');if(type!=='perfect')sound.speak('ending-'+type);if(['perfect','good','normal','bad','stop'].includes(type))persistScore(state);checkpoint();}
 function getEntities(){const s=D.scenes[state.scene];return [...s.npcs.map(([id,x,y])=>({id,x,y,type:'npc',name:D.people[id].name,sprite:D.people[id].sprite})),...s.objects.map(([id,name,x,y,art])=>({id,name,x,y,art,type:'object'}))];}
 function nearest(){return getEntities().map(e=>({...e,d:Math.hypot(player.x-e.x,player.y-e.y)})).filter(e=>e.d<85).sort((a,b)=>a.d-b.d)[0];}
 function investigate(which){const q=D.mysteries[which];E.observe(state,which);hud();say(q.title,q.observation+(state.clues.includes(which)?'\n\n你已記錄這一段推論，可再核對一次。':E.canReason(state,which)?'\n\n觀察與目擊說法已在筆記裡。你準備怎麼解釋？':'\n\n這份物件記錄還缺少一個現場來源。先找能核對內容的人，再回來提出判斷。'));choices([{text:'整理假設與證據',disabled:!E.canReason(state,which)||state.clues.includes(which),action:()=>hypotheses(which)},{text:'收起觀察，繼續查證',action:closeTalk}]);}
@@ -75,7 +75,7 @@ function riskEventStart(id){
  }
  if(!state.riskEventProgress)state.riskEventProgress={};
  // 每次自願進入挑戰皆從第一階段開始；錯誤作答亦重置為第一階段。
- state.riskEventProgress[id]=0;
+ state.riskEventProgress[id]=0;state.activeRiskEvent=id;state.riskSelections[id]=[];
  say('⚠ 風險事件｜'+ev.title,ev.intro+'\n\n這不是單選題。每一階段需從五項措施中找出相互配合的正確條件，少選或誤選迷思都會造成失敗；失敗扣 10 體力並重闖本事件。');
  choices([{text:'進入第一階段 · 複選安全條件',action:()=>riskEventSelect(id)},{text:'判斷尚未充分，先退回安全區查證',action:closeTalk}]);
 }
@@ -84,26 +84,26 @@ function riskEventSelect(id){
  if(!entry){riskEventStart(id);return;}
  const {index,step,total}=entry;
  say('⚠ '+ev.title+'｜第 '+(index+1)+' / '+total+' 階段',ev.intro+'\n\n'+step.prompt+'\n\n注意：可能有不只一項必選條件，外表合理的答案也可能是災防迷思。',null);
- const chosen=new Set(),holder=$('choices');holder.replaceChildren();
+ state.activeRiskEvent=id;const chosen=new Set(state.riskSelections[id]||[]),holder=$('choices');holder.replaceChildren();
  const info=document.createElement('p');info.className='risk-selection-info';info.setAttribute('role','status');holder.append(info);
  const count=()=>{info.textContent='已選 '+chosen.size+' 項｜請選出所有必要且正確的措施，再提交判斷。'};
  for(const opt of E.order(state,step.options,'risk-event-'+id+'-'+index)){
   const button=document.createElement('button');button.type='button';button.className='choice risk-choice';
-  button.setAttribute('aria-pressed','false');button.textContent='□ '+opt.text;
+  button.setAttribute('aria-pressed',String(chosen.has(opt.id)));button.textContent=(chosen.has(opt.id)?'☑ ':'□ ')+opt.text;
   button.onclick=()=>{
    if(chosen.has(opt.id)){chosen.delete(opt.id);button.setAttribute('aria-pressed','false');button.textContent='□ '+opt.text;}
    else {chosen.add(opt.id);button.setAttribute('aria-pressed','true');button.textContent='☑ '+opt.text;}
-   commit.disabled=!chosen.size;count();
+   state.riskSelections[id]=[...chosen];checkpoint();commit.disabled=!chosen.size;count();
   };holder.append(button);
  }
- const commit=document.createElement('button');commit.type='button';commit.className='primary risk-commit';commit.textContent='提交這組安全條件';commit.disabled=true;
+ const commit=document.createElement('button');commit.type='button';commit.className='primary risk-commit';commit.textContent='提交這組安全條件';commit.disabled=!chosen.size;
  commit.onclick=()=>{commit.disabled=true;riskEventCommit(id,[...chosen]);};holder.append(commit);
  const back=document.createElement('button');back.type='button';back.className='choice';back.textContent='暫停挑戰，安全撤回地圖';back.onclick=closeTalk;holder.append(back);count();
 }
 function riskEventCommit(id,chosen){
- const ev=D.riskEvents[id],result=E.resolveRiskEvent(state,id,chosen);hud();
+ const ev=D.riskEvents[id],result=E.resolveRiskEvent(state,id,chosen);state.riskSelections[id]=[];checkpoint();hud();
  if(result.status==='invalid'){riskEventSelect(id);return;}
- if(result.status==='survived'||result.status==='already'){
+ if(result.status==='survived'||result.status==='already'){state.activeRiskEvent=null;
   sound.setTrack(state.scene);
   say('✓ 安全脫離｜'+ev.title,(result.success||ev.success)+'\n\n【通過的理由】'+(result.why||[]).join('；')+'\n\n【回到日常】'+(result.lesson||ev.lesson)+'\n\n你已安全離開本風險事件，並將經驗加入證據筆記。');
   choices([{text:'✓ 平安離開現場，回到探索',action:closeTalk}]);return;
@@ -152,9 +152,9 @@ const norm=Math.hypot(dx,dy);moving=norm>0;if(!norm)return;const speed=155*(now<
 function frame(now){const dt=Math.min(.04,(now-lastFrame)/1000||0);lastFrame=now;moving=false;if(screen==='game'&&state&&!state.ending){if(!dialogueOpen&&!$('modal').open&&!document.hidden)move(dt,now);draw(now);hud();}requestAnimationFrame(frame);}
 requestAnimationFrame(frame);
 $('start-form').onsubmit=async e=>{e.preventDefault();const name=$('name').value.trim();if(!name){$('name').focus();return;}sound.unlock();selected=null;$('depart').disabled=true;$('characters').innerHTML=D.characters.map(c=>'<button type="button" class="character-card" data-character="'+c.id+'" aria-pressed="false"><div class="sprite" style="'+spriteStyle(c.sprite)+'"></div><span class="tag">'+esc(c.skill)+' · '+c.age+'歲'+(c.gender==='male'?'男':'女')+'</span><h2>'+esc(c.name)+'</h2><p>'+esc(c.description)+'</p></button>').join('');for(const card of document.querySelectorAll('[data-character]'))card.onclick=()=>{selected=card.dataset.character;document.querySelectorAll('[data-character]').forEach(x=>{const on=x===card;x.classList.toggle('selected',on);x.setAttribute('aria-pressed',String(on));});$('selection-note').textContent=D.characters.find(c=>c.id===selected).name+' 與你同行';$('depart').disabled=false;};show('select');};
-$('depart').onclick=()=>{if(!selected)return;state=E.create($('name').value,selected,performance.now());state.runId=window.crypto?.randomUUID?crypto.randomUUID():'run-'+Date.now()+'-'+Math.random().toString(36).slice(2);enterScene('school');};
-$('back').onclick=()=>show('home');$('again').onclick=()=>{sound.stopVoice();sound.setTrack('school');state=null;show('home');};
-function restart(){if(screen!=='game'){sound.stopVoice();show('home');return;}openModal('重新開始','<p>目前冒險與計時會清除，已儲存的排行榜紀錄會保留。</p><button id="confirm-restart" class="primary">確認重新開始</button>');$('confirm-restart').onclick=()=>{$('modal').close();state=null;sound.stopVoice();sound.setTrack('school');show('home');};}
+$('depart').onclick=()=>{if(!selected||syncBusy||cloudSave.busy||!prepareNewRun())return;state=E.create($('name').value,selected,performance.now());state.runId=window.crypto?.randomUUID?crypto.randomUUID():'run-'+Date.now()+'-'+Math.random().toString(36).slice(2);enterScene('school');checkpoint();};
+$('back').onclick=()=>show('home');$('again').onclick=()=>{checkpoint();sound.stopVoice();sound.setTrack('school');state=null;show('home');};
+function restart(){if(screen!=='game'){sound.stopVoice();show('home');return;}openModal('重新開始','<p>目前冒險與計時會清除，已儲存的排行榜紀錄會保留。</p><button id="confirm-restart" class="primary">確認重新開始</button>');$('confirm-restart').onclick=()=>{checkpoint();$('modal').close();state=null;sound.stopVoice();sound.setTrack('school');show('home');};}
 $('brand').onclick=e=>{e.preventDefault();restart();};$('restart').onclick=restart;$('interact').onclick=()=>interact();$('skill').onclick=skill;$('replay').onclick=()=>sound.replay();
 $('music').onclick=()=>{const on=sound.toggleMusic();$('music').textContent=on?'♫ 音樂開':'♫ 音樂靜音';$('music').setAttribute('aria-pressed',String(on));};$('voice').onclick=()=>{const on=sound.toggleVoice();$('voice').textContent=on?'配音開':'配音靜音';$('voice').setAttribute('aria-pressed',String(on));};
 document.addEventListener('keydown',e=>{if(screen!=='game'||$('modal').open||/INPUT|TEXTAREA/.test(e.target.tagName))return;const k=({KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',KeyE:'e',Space:' '})[e.code]||e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','e',' '].includes(k)){e.preventDefault();if(k==='e'&&!e.repeat)interact();else if(k===' '&&!e.repeat)skill();else if(!dialogueOpen)keys.add(k);}});document.addEventListener('keyup',e=>keys.delete(({KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',KeyE:'e',Space:' '})[e.code]||e.key.toLowerCase()));window.addEventListener('blur',()=>keys.clear());
@@ -226,3 +226,90 @@ $('rank').onclick=ranks;
 async function persistScore(runState){if(!runState||runState.saved||runState.saving||!['perfect','good','normal','bad','stop'].includes(runState.ending))return;runState.saving=true;runState.scoreRecord=runState.scoreRecord||E.score(runState);if(state===runState){$('submit-score').disabled=true;$('save-status').textContent='正在保存成績…';}
 try{const source=await board.save(runState.scoreRecord);runState.saved=true;if(state!==runState)return;$('submit-score').textContent='成績已處理';$('save-status').textContent=source==='cloud'?(runState.ending==='perfect'?'✦ 隱藏完美結局已記錄！成功榜顯示金色徽章。':['bad','stop'].includes(runState.ending)?'冒險失敗／中止紀錄已登錄共用榜；可到排行榜查看風險反思。':'成績已進入共用排行榜；每榜保留前15名。'):source==='cloud-outside'?'已送出；未進共用榜前15名，不保留於共用資料庫。':source==='local'?(runState.ending==='perfect'?'✦ 隱藏完美結局已儲存在本機榜，開啟成功榜即可看到金色徽章。':['bad','stop'].includes(runState.ending)?'冒險失敗／中止紀錄已保存至本機榜。':'成績已自動保存在本機榜。'):source==='local-outside'?'未進本機榜前15名，這筆成績不會保留。':'儲存空間受限，成績僅暫存此頁，關閉後不保留。';}catch(e){if(state!==runState)return;$('save-status').textContent=e.message;$('submit-score').disabled=false;$('submit-score').textContent='重新送出共用排行榜';}finally{runState.saving=false;}}
 $('submit-score').onclick=()=>persistScore(state);
+
+// 手機與電腦使用相同狀態、入口、存檔格式；不以暱稱作為玩家身分。
+const cloudSave=new GameSave.Cloud(window.SHANHAI_CONFIG);
+let endingHistory=[],syncBusy=true,lastCloudAt=0,lastLocalSignature='',lastCloudSignature='';
+const syncStatus=text=>{$('sync-status').textContent=text;};
+const ownerKey=()=> 'shanhai-progress-v1-'+(cloudSave.session?.user.id||'guest');
+function currentPayload(){return state?GameSave.snapshot(state,player,performance.now(),endingHistory):null;}
+function checkpoint(){
+ if(!state||syncBusy)return null;
+ try{const payload=currentPayload();endingHistory=payload.history;
+  sessionStorage.setItem(ownerKey(),JSON.stringify(payload));
+  lastLocalSignature=JSON.stringify(payload.state);
+  return payload;
+ }catch(e){syncStatus('本分頁暫存失敗：'+e.message+'。請手動儲存雲端。');return null;}
+}
+function applyProgress(payload){
+ const restored=GameSave.restore(payload,performance.now());
+ state=restored.state;endingHistory=restored.history;
+ sound.stopVoice();keys.clear();path=[];autoEntity=null;
+ if(state.ending){finish(state.ending,true);}else{
+  enterScene(state.scene);player=restored.position;
+  if(state.activeRiskEvent&&!state.riskEventCleared.includes(state.activeRiskEvent))riskEventSelect(state.activeRiskEvent);
+ }
+ hud();lastCloudSignature=JSON.stringify(payload.state);
+}
+function clearPlayer(){state=null;endingHistory=[];keys.clear();path=[];autoEntity=null;sound.stopVoice();show('home');lastCloudSignature='';lastLocalSignature='';}
+async function saveCloud(manual=false){
+ if(syncBusy||cloudSave.busy)return;
+ const p=checkpoint();if(!p){if(manual)syncStatus('請先開始或載入冒險，再儲存。');return;}
+ if(!cloudSave.session){if(manual)syncStatus('已暫存於本分頁；跨裝置請先登入自己的帳號。');return;}
+ if(!manual&&lastCloudSignature===JSON.stringify(p.state))return;
+ if(cloudSave.blocked||cloudSave.revision===null){if(manual)syncStatus('請先讀取雲端，確認最新進度；本分頁備援仍保留。');return;}
+ try{syncStatus('正在儲存雲端…');await cloudSave.save(p);lastCloudAt=Date.now();lastCloudSignature=JSON.stringify(p.state);syncStatus('雲端已儲存 · '+new Date().toLocaleTimeString('zh-TW')+' · 換裝置前請手動儲存');}
+ catch(e){syncStatus(e.message+' 本分頁備援仍保留；暫停自動上傳，請先讀取雲端。');}
+}
+async function readCloud(){
+ if(syncBusy||cloudSave.busy)return;
+ if(state&&!confirm('讀取雲端將取代畫面上的進度。本分頁備援可在存檔面板恢復。要繼續嗎？'))return;
+ const beforeRead=checkpoint();if(beforeRead)try{sessionStorage.setItem(ownerKey()+'-backup',JSON.stringify(beforeRead));}catch{}syncBusy=true;
+ try{const row=await cloudSave.load();if(row){applyProgress(row.payload);syncStatus('已載入雲端版本 '+row.revision+'。');}
+  else {clearPlayer();syncStatus('此帳號尚無雲端存檔，可以開始新冒險，或恢復本分頁備援後手動儲存。');}
+  $('modal').close();
+ }catch(e){cloudSave.blocked=true;syncStatus(e.message+'；保留目前進度。');}finally{syncBusy=false;}
+}
+function prepareNewRun(){
+ if(cloudSave.session&&(cloudSave.blocked||cloudSave.revision===null)){syncStatus('開始前請先讀取雲端，避免覆蓋舊裝置進度。');saveMenu();return false;}
+ return !cloudSave.session||cloudSave.revision===0||confirm('新冒險會成為這個帳號的目前進度；已載入的最近50次結局紀錄會保留。確定開始？');
+}
+function saveMenu(){
+ const user=cloudSave.session?.user;
+ openModal('跨裝置存檔','<p>手機與電腦請使用相同網址、同一個帳號。暱稱相同不會共用進度；每位學生請使用自己的帳號。</p>'+
+  (user?'<p>目前帳號：<strong>'+esc(user.email||user.id)+'</strong></p><div class="save-actions"><button id="manual-save" class="primary">手動儲存雲端</button><button id="manual-load">讀取雲端</button><button id="logout-save">登出／換學生</button></div>':
+  '<form id="save-login"><label for="save-email">電子郵件</label><input id="save-email" type="email" autocomplete="username" required><label for="save-password">密碼（至少8字元）</label><input id="save-password" type="password" minlength="8" autocomplete="current-password" required><div class="save-actions"><button class="primary">登入並讀取雲端</button><button type="button" id="save-signup">註冊個人帳號</button></div></form><p class="fine">註冊若需信箱驗證，請完成驗證再登入。教師也可預先建立學生專用帳號。登入會切換為該帳號的進度，訪客暫存另外保留。</p>')+
+  (endingHistory.length?'<details><summary>最近結局紀錄（最多50次）</summary><ol>'+endingHistory.slice().reverse().map(r=>'<li>'+esc(D.endings[r.ending].title)+' · '+E.format(r.elapsedMs)+'</li>').join('')+'</ol></details>':'')+'<div class="save-actions"><button id="save-local">暫存本分頁</button><button id="load-local">恢復本分頁備援</button></div><p id="save-panel-status" role="status"></p><p class="fine">遊戲中每3秒暫存本分頁；每30秒及關鍵選擇後適當儲存雲端。斷線或版本衝突時會保留備援並停止上傳。關閉分頁後暫存可能消失，換裝置前請手動儲存雲端。讀檔不計入關閉遊戲期間；遊戲開啟時包含閱讀及背景時間。</p>');
+ const report=msg=>{syncStatus(msg);if($('save-panel-status'))$('save-panel-status').textContent=msg;};
+ async function auth(signup){
+  if(syncBusy||cloudSave.busy)return;const form=$('save-login');if(!form.reportValidity())return;
+  checkpoint();syncBusy=true;for(const b of form.querySelectorAll('button'))b.disabled=true;
+  try{const ok=await cloudSave.authenticate($('save-email').value.trim(),$('save-password').value,signup);$('save-password').value='';
+   if(!ok){report('註冊已送出，請完成信箱驗證後登入。');return;}
+   clearPlayer();report('已登入，正在讀取此帳號的雲端進度…');
+   const row=await cloudSave.load();if(row)applyProgress(row.payload);
+   report(row?'已載入雲端版本 '+row.revision:'此帳號尚無存檔，可以開始新冒險。');$('modal').close();
+  }catch(e){report(e.message+'；若已登入，請重新開啟存檔面板讀取雲端。');}
+  finally{syncBusy=false;for(const b of form.querySelectorAll('button'))b.disabled=false;}
+ }
+ if(user){$('manual-save').onclick=async()=>{await saveCloud(true);report($('sync-status').textContent);};$('manual-load').onclick=readCloud;
+  $('logout-save').onclick=async()=>{if(syncBusy||cloudSave.busy)return;checkpoint();syncBusy=true;try{await cloudSave.logout();clearPlayer();$('modal').close();report('已登出。下一位學生請登入自己的帳號。');}finally{syncBusy=false;}};
+ }else{$('save-login').onsubmit=e=>{e.preventDefault();auth(false);};$('save-signup').onclick=()=>auth(true);}
+ $('save-local').onclick=()=>{if(checkpoint())report('已暫存本分頁，跨裝置仍須儲存雲端。');};
+ $('load-local').onclick=()=>{if(syncBusy||cloudSave.busy)return;try{const raw=sessionStorage.getItem(ownerKey()+'-backup')||sessionStorage.getItem(ownerKey());if(!raw){report('此帳號在本分頁尚無備援。');return;}if(state&&!confirm('恢復本分頁備援會取代目前畫面進度，確定繼續？'))return;const p=JSON.parse(raw);GameSave.validate(p);const verified=cloudSave.revision!==null&&!cloudSave.blocked;if(verified&&!confirm('已確認雲端版本。要以這份備援接續，並允許下一次儲存取代剛讀取的雲端版本嗎？'))return;applyProgress(p);cloudSave.blocked=!verified;$('modal').close();report(verified?'已恢復備援，可手動儲存雲端。':'已恢復備援；請先讀取雲端，再從面板選擇恢復備援以接續。');}catch(e){report('無法讀取備援：'+e.message);}};
+}
+$('save-menu').onclick=saveMenu;
+document.addEventListener('click',e=>{
+ if((syncBusy||cloudSave.busy)&&e.target.closest('nav,#brand,#restart,#again,#back,#close-modal,#manual-load,#logout-save,#load-local,#save-login')){e.preventDefault();e.stopImmediatePropagation();}
+},true);
+$('modal').addEventListener('cancel',e=>{if(syncBusy||cloudSave.busy)e.preventDefault();});
+const closeModal=$('close-modal').onclick;$('close-modal').onclick=()=>{if(!syncBusy&&!cloudSave.busy)closeModal();};
+// 按鈕處理完成後擷取狀態，避免在 E.* 尚未完成時寫入半成品。
+document.addEventListener('click',e=>{if(e.target.closest('#choices,#skill,#interact'))setTimeout(()=>{checkpoint();if(Date.now()-lastCloudAt>=30000)saveCloud();},0);});
+setInterval(()=>checkpoint(),3000);
+setInterval(()=>{if(state&&cloudSave.session&&!cloudSave.blocked)saveCloud();},30000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){checkpoint();if(Date.now()-lastCloudAt>=30000)saveCloud();}});
+window.addEventListener('pagehide',()=>checkpoint());
+window.addEventListener('online',()=>{if(cloudSave.session)syncStatus('網路已恢復，請先讀取雲端確認最新進度，再繼續。');cloudSave.blocked=true;});
+cloudSave.resume().then(session=>{if(session)syncStatus('已恢復登入 · 請從「存檔／登入」讀取雲端，或恢復本分頁備援。');}).finally(()=>{syncBusy=false;});
+
