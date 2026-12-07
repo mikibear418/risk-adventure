@@ -17,7 +17,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   });
   await p.goto(url);assert.equal(await p.locator('#save-menu').count(),0);await p.locator('#rank').click();await p.waitForFunction(()=>document.querySelectorAll('.rank-card').length===2);
   const visible=mobile?p.locator('.rank-card:visible'):p.locator('.rank-desktop tbody tr:visible');assert.equal(await visible.count(),2);assert.match(await visible.first().innerText(),/嚴格完美結局/);assert.match(await visible.nth(1).innerText(),/舊版完美結局/);
-  await p.locator('.perfect-rules summary').click();assert.match(await p.locator('.perfect-rules-content').innerText(),/10位NPC/);assert.match(await p.locator('.perfect-rules-content').innerText(),/75/);
+  assert.equal(await p.locator('.perfect-rules').count(),0);assert.doesNotMatch(await p.locator('#modal-body').innerText(),/首次答對|零失敗|至少75|嚴格挑戰條件|必須同時完成/);
   await p.locator('#close-modal').click();await p.locator('#name').fill('新旅人');await p.locator('#start-form button').click();await p.locator('[data-character="soma"]').click();await p.locator('#depart').click();
   await p.evaluate(()=>{
    state=E.create('新旅人','soma',performance.now());state.runId='browser-strict-123';
@@ -27,6 +27,6 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
    state.energy=75;E.rescue(state);finish('good');
   });assert.equal(await p.evaluate(()=>state.ending),'perfect');assert.equal(await p.locator('#perfect-achievement-banner').isVisible(),true);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await ctx.close();
- }assert.deepEqual(errors,[]);assert.ok(!requests.some(p=>p.startsWith('/auth/')||p.includes('shanhai_saves')));console.log(JSON.stringify({passed:true,viewports:['1440x1000','390x844'],checks:['同暱稱只顯示最佳一筆','新舊完美徽章','嚴格條件說明','最終結局重算與畫面','無登入同步請求','無水平溢出或頁面例外'],productionWrites:0},null,2));
+ }assert.deepEqual(errors,[]);assert.ok(!requests.some(p=>p.startsWith('/auth/')||p.includes('shanhai_saves')));console.log(JSON.stringify({passed:true,viewports:['1440x1000','390x844'],checks:['同暱稱只顯示最佳一筆','新舊完美徽章','不顯示隱藏結局條件','最終結局重算與畫面','無登入同步請求','無水平溢出或頁面例外'],productionWrites:0},null,2));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());
