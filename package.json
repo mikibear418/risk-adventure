@@ -1,12 +1,12 @@
 {
   "name": "shanhai-rpg",
-  "version": "4.5.0",
+  "version": "4.6.0",
   "private": true,
   "scripts": {
     "start": "node server.cjs",
     "test": "node --test tests/*.test.cjs",
-    "test:sync": "node --test tests/save.test.cjs",
-    "test:sync-browser": "node tests/browser-save-check.cjs"
+    "test:rank": "node --test tests/engine.test.cjs tests/leaderboard.test.cjs tests/best-score.test.cjs tests/render.test.cjs",
+    "test:rank-browser": "node tests/browser-rank-check.cjs"
   },
   "engines": {
     "node": ">=18"

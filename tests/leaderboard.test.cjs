@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),D=require('../data.js');
 function setup(fetch=async()=>({ok:true,json:async()=>[]})){const mem=new Map();const c={window:{},GameData:D,localStorage:{getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v)},fetch,AbortController,setTimeout,clearTimeout};vm.createContext(c);vm.runInContext(fs.readFileSync(require('path').join(__dirname,'../leaderboard.js'),'utf8'),c);return {...c,mem,api:c.window.Leaderboard};}
-const r=(id='run-test-1234',ms=10000)=>({run_id:id,player_name:'旅人',character_name:'澤見蒼真',ending_type:'good',clear_time_ms:ms,clues_collected:3,created_at:'2026-12-04T00:00:00.000Z'});
+const r=(id='run-test-1234',ms=10000)=>({run_id:id,player_name:id.slice(-12),character_name:'澤見蒼真',ending_type:'good',clear_time_ms:ms,clues_collected:3,created_at:'2026-12-04T00:00:00.000Z'});
 test('本機榜儲存、時間排序與同回合去重',async()=>{const c=setup(),b=new c.api.Board({});await b.save(r());await b.save(r());await b.save(r('run-test-5678',5000));const rows=await b.list();assert.equal(rows.length,2);assert.equal(rows[0].clear_time_ms,5000);});
 test('錯誤或惡意本機資料不使排行榜崩潰',async()=>{const c=setup();c.mem.set('shanhai-v3-scores','not-json');const b=new c.api.Board({});assert.equal((await b.list()).length,0);c.mem.set('shanhai-v3-scores',JSON.stringify([r(),{player_name:'broken'},null]));assert.equal((await b.list()).length,1);});
 test('共用榜失敗仍保存本機，重試不會重複',async()=>{let count=0;const c=setup(async()=>{count++;return {ok:false,status:403};}),b=new c.api.Board({supabaseUrl:'https://demo.supabase.co',supabaseKey:'public-key',table:'shanhai_scores'});await assert.rejects(b.save(r()),/已保存在本機/);await assert.rejects(b.save(r()),/HTTP 403/);assert.equal((await b.list()).length,1);assert.equal(count,2);});
@@ -127,3 +127,4 @@ test('12/4 前的待傳舊成績不會重新寫入雲端',async()=>{
  assert.equal(b.pending().length,0);
  assert.equal(JSON.parse(c.mem.get('shanhai-v3-scores-pending')).length,0);
 });
+

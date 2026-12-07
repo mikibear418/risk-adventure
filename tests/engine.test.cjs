@@ -1,4 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),D=require('../data.js'),E=require('../engine.js');
+function completeStrict(s){
+ for(const id of E.PERFECT_REQUIRED_NPCS)E.solveNpcRisk(s,id,D.people[id].riskQuiz.answer);
+ for(const [id,ev] of Object.entries(D.riskEvents))for(const step of ev.steps)E.resolveRiskEvent(s,id,step.options.filter(o=>o.correct).map(o=>o.id));
+}
 test('完整三線索 → 專業救援 → 成功結局／計時固定',()=>{const s=E.create('小海','soma',100);for(const id of ['school','mountain','sea']){E.enter(s,id);E.collect(s,id);E.collect(s,id);}assert.equal(s.clues.length,3);assert.equal(s.notes.length,3);E.rescue(s);assert.equal(s.scene,'station');assert.equal(s.pendingEnding,'good');E.finish(s,s.pendingEnding,10100);assert.equal(s.elapsedMs,10000);assert.equal(E.finish(s,'bad',99999),false);assert.equal(E.score(s).ending_type,'good');assert.equal(E.format(10000),'00:10.0');});
 test('線索不足但通報 → 普通結局',()=>{const s=E.create('旅人','nagi',0);E.collect(s,'school');E.enter(s,'sea');E.rescue(s);assert.equal(s.pendingEnding,'normal');E.finish(s,'normal',5000);assert.equal(E.score(s).clues_collected,1);});
 test('失敗／冒險中止進入獨立紀錄榜，不混入成功排行榜',()=>{for(const type of ['bad','stop']){const s=E.create('旅人','mio',0);s.runId='run-failure-'+type+'-123';E.finish(s,type,60000);const score=E.score(s);assert.equal(score.ending_type,'failed');assert.ok(score.run_id.startsWith(type+'-acc'));assert.equal(score.clues_collected,0);}});
@@ -13,7 +17,7 @@ test('隱藏完美結局：完整查證、關鍵證人、三次零失誤推理�
  for(const scene of ['school','mountain','sea']) {
    E.enter(s,scene);E.collect(s,scene);s.observed.push(scene);s.attempts[scene]=1;
  }
- s.met.push(...E.PERFECT_REQUIRED_NPCS);s.energy=65;s.runId='run-perfect-test-01';
+ completeStrict(s);s.energy=75;s.runId='run-perfect-test-01';
  assert.equal(E.canPerfect(s),true);
  E.rescue(s);assert.equal(s.pendingEnding,'perfect');
  E.finish(s,'perfect',50100);
@@ -28,21 +32,21 @@ test('隱藏結局不能只靠蒐集三條線索；錯誤推理或體力不足�
   for(const scene of ['school','mountain','sea']) {
    E.enter(s,scene);E.collect(s,scene);s.observed.push(scene);s.attempts[scene]=1;
   }
-  s.met.push(...E.PERFECT_REQUIRED_NPCS);s.energy=70;
+  completeStrict(s);s.energy=80;
   if(reason==='wrong')s.attempts.sea=2;
-  if(reason==='low')s.energy=64;
+  if(reason==='low')s.energy=74;
   if(reason==='missing')s.met=s.met.filter(p=>p!=='student');
   assert.equal(E.canPerfect(s),false);
   E.rescue(s);assert.equal(s.pendingEnding,'good');
  }
 });
 
-test('七位NPC全部查證，體力65為及格門檻；標記不影響一般成功榜',()=>{
+test('十位NPC與六事件零失誤，體力75為及格門檻；標記不影響一般成功榜',()=>{
  const s=E.create('同學','mio',10);s.runId='run-achievement-0001';
  for(const scene of ['school','mountain','sea']){E.enter(s,scene);E.observe(s,scene);const q=D.mysteries[scene];s.met.push(...q.witnesses);assert.equal(E.deduce(s,scene,q.answer,q.support),'solved');}
- s.met.push(...E.PERFECT_REQUIRED_NPCS.filter(n=>!s.met.includes(n)));
- s.energy=65;assert.equal(E.canPerfect(s),true);E.rescue(s);E.finish(s,s.pendingEnding,10010);
- assert.equal(E.score(s).ending_type,'good');assert.equal(E.score(s).run_id,'perfect-acc3-run-achievement-0001');
+ completeStrict(s);
+ s.energy=75;assert.equal(E.canPerfect(s),true);E.rescue(s);E.finish(s,s.pendingEnding,10010);
+ assert.equal(E.score(s).ending_type,'good');assert.equal(E.score(s).run_id,'perfect-acc3-v46-run-achievement-0001');
  const ordinary=E.create('同學','mio',10);ordinary.runId='run-ordinary-0001';
  for(const scene of ['school','mountain','sea'])E.collect(ordinary,scene);
  E.rescue(ordinary);E.finish(ordinary,'good',10010);
@@ -97,7 +101,7 @@ test('答錯十次耗盡體力、所有關鍵證人答對後才可開始主線�
  assert.equal(E.solveNpcRisk(s,'guard',q.answer).status,'correct');
  assert.equal(E.canReason(s,'school'),true);
 });
-test('答對七位關鍵 NPC 題目與三關證據推理後可保留完美結局資格',()=>{
+test('答對十位NPC與三關推理後，還必須完成六事件才有完美資格',()=>{
  const s=E.create('旅人','mio',0);s.runId='npc-riddle-flow-123';
  for(const id of E.PERFECT_REQUIRED_NPCS){
   const result=E.solveNpcRisk(s,id,D.people[id].riskQuiz.answer);
@@ -109,7 +113,8 @@ test('答對七位關鍵 NPC 題目與三關證據推理後可保留完美結局
   const q=D.mysteries[scene];
   assert.equal(E.deduce(s,scene,q.answer,q.support),'solved');
  }
- s.energy=65;
+ s.energy=75;
+ assert.equal(E.canPerfect(s),false);completeStrict(s);
  assert.equal(E.canPerfect(s),true);
  E.rescue(s);assert.equal(s.pendingEnding,'perfect');
 });
@@ -177,3 +182,4 @@ test('風險關卡體力不低於零且能進入既有冒險中止結局',()=>{
  assert.equal(E.finish(s,'stop',10000),true);
  assert.equal(E.resolveRiskEvent(s,id,['a']).status,'invalid');
 });
+

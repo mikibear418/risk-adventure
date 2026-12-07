@@ -6,13 +6,14 @@ function collect(s,scene){if(!s.clues.includes(scene)){s.clues.push(scene);s.not
 function enter(s,scene){if(s.ending||!D.scenes[scene])return false;s.scene=scene;return true;}
 function useSkill(s,now=0){if(s.ending||s.skillScenes.includes(s.scene))return false;s.skillScenes.push(s.scene);const c=D.characters.find(x=>x.id===s.character);const amount=[6,5,12,25,8,18,10,15,18,8][c.sprite];s.energy=Math.min(100,s.energy+amount);if(c.sprite===1)s.speedUntil=now+20000;if(c.sprite===9)s.lightUntil=now+25000;return c.skill+'：'+D.scenes[s.scene].hint;}
 function drain(s,seconds){const c=D.characters.find(x=>x.id===s.character);let rate=.65;if(c.sprite===4||(c.sprite===2&&s.scene==='mountain')||(c.sprite===8&&['mountain','sea'].includes(s.scene)))rate*=.5;s.energy=Math.max(0,s.energy-seconds*rate);return s.energy;}
-function finish(s,type,now){if(s.ending)return false;if(!D.endings[type])throw Error('Invalid ending');s.ending=type;s.elapsedMs=Math.max(0,now-s.startedAt);return true;}
-const PERFECT_REQUIRED_NPCS=['teacher','guard','student','guide','hiker','captain','volunteer'];
-const PERFECT_MIN_ENERGY=65;
+function finish(s,type,now){if(s.ending)return false;if(!D.endings[type])throw Error('Invalid ending');if(['good','perfect'].includes(type))type=s.scene==='station'&&canPerfect(s)?'perfect':s.clues.length===3?'good':'normal';s.ending=type;s.elapsedMs=Math.max(0,now-s.startedAt);return true;}
+const PERFECT_REQUIRED_NPCS=Object.keys(D.people);
+const PERFECT_MIN_ENERGY=75;
 function canPerfect(s){
   const scenes=['school','mountain','sea'];
   return scenes.every(scene=>s.clues.includes(scene)&&s.observed.includes(scene)&&s.attempts[scene]===1)
-    && PERFECT_REQUIRED_NPCS.every(person=>s.met.includes(person))
+    && PERFECT_REQUIRED_NPCS.every(person=>s.met.includes(person)&&s.npcQuizSolved?.includes(person)&&s.npcQuizAttempts?.[person]===1)
+    && Object.entries(D.riskEvents).every(([id,event])=>s.riskEventCleared?.includes(id)&&s.riskEventProgress?.[id]===event.steps.length&&(s.riskEventFailures?.[id]||0)===0)
     && s.energy>=PERFECT_MIN_ENERGY;
 }
 function rescue(s){s.pendingEnding=canPerfect(s)?'perfect':s.clues.length===3?'good':'normal';return enter(s,'station');}
@@ -23,7 +24,7 @@ function score(s,date=new Date()){
  const points=accuracyPoints(s);
  // 既有 Supabase schema 未含正確度欄位；以唯一回合 ID 附帶版本化成績，
  // 避免額外欄位導致 INSERT HTTP 400，並保留先前完美徽章相容性。
- const runId=(s.ending==='perfect'?'perfect-':s.ending==='bad'?'bad-':s.ending==='stop'?'stop-':'')+'acc'+points+'-'+String(s.runId);
+ const runId=(s.ending==='perfect'?'perfect-':s.ending==='bad'?'bad-':s.ending==='stop'?'stop-':'')+'acc'+points+'-'+(s.ending==='perfect'?'v46-':'')+String(s.runId);
  return {run_id:runId,player_name:s.name,character_name:D.characters.find(x=>x.id===s.character).name,ending_type:s.ending==='perfect'?'good':['bad','stop'].includes(s.ending)?'failed':s.ending,clear_time_ms:Math.max(1,Math.round(s.elapsedMs)),clues_collected:s.clues.length,created_at:date.toISOString()};
 }
 function format(ms){const t=Math.max(0,ms)/1000;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')+'.'+Math.floor(t*10)%10;}
