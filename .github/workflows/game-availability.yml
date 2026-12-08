@@ -1,0 +1,80 @@
+name: 遊戲開放與關閉
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'open＝開放遊戲，closed＝暫停開放'
+        required: true
+        type: choice
+        options:
+          - open
+          - closed
+
+permissions: {}
+
+concurrency:
+  group: risk-adventure-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.actor_id == '350618006' && github.triggering_actor == 'mikibear418'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 讀取遊戲原始檔
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: 準備開放版與關閉頁
+        shell: bash
+        run: |
+          mkdir -p _pages/open _pages/closed
+          git archive HEAD index.html style.css config.js data.js engine.js audio.js leaderboard.js script.js assets | tar -xf - -C _pages/open
+          grep -Fq '<meta name="robots" content="noindex">' _pages/open/index.html
+
+          cat > _pages/closed/index.html <<'HTML'
+          <!doctype html>
+          <html lang="zh-Hant">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta name="robots" content="noindex">
+            <title>潮痕月影｜目前未開放</title>
+            <style>
+              :root { color-scheme: dark; }
+              body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #102c39; color: #f4f2e8; font: 1rem/1.65 system-ui, sans-serif; }
+              main { width: min(36rem, calc(100% - 2rem)); text-align: center; }
+              h1 { font-size: clamp(1.8rem, 6vw, 2.8rem); margin: .25em 0; }
+              p { margin: .5em 0; }
+              header { color: #eecf8a; }
+            </style>
+          </head>
+          <body>
+            <main>
+              <header>潮痕月影｜山海異聞錄</header>
+              <h1>目前未開放</h1>
+              <p>請等老師通知後，再用同一個網址進入。</p>
+            </main>
+          </body>
+          </html>
+          HTML
+          cp _pages/closed/index.html _pages/closed/404.html
+          grep -Fq '<meta name="robots" content="noindex">' _pages/closed/index.html
+          cmp _pages/closed/index.html _pages/closed/404.html
+          test "$(find _pages/closed -type f | wc -l)" -eq 2
+      - name: 上傳所選模式
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _pages/${{ inputs.mode }}
+      - name: 發布到原有的 GitHub Pages 網址
+        id: deployment
+        uses: actions/deploy-pages@v4
