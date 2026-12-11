@@ -132,7 +132,39 @@ case 'report':say('結案紀錄','請向江岑隊長回報，確認所有人安�
 }}
 function skill(){if(!state||dialogueOpen||screen!=='game')return;const c=D.characters.find(x=>x.id===state.character);const result=E.useSkill(state,performance.now());if(!result)return;say(c.name+' · '+c.skill,result,'skill-'+c.id,c.sprite);choices([{text:'帶著提示繼續探索',action:closeTalk}]);hud();}
 function drawSprite(index,x,y,size=108,face=1,bob=0){ctx.fillStyle='#051a2966';ctx.beginPath();ctx.ellipse(x,y+4,size*.24,7,0,0,Math.PI*2);ctx.fill();const im=images.sprites;if(!im)return;const sw=im.naturalWidth/5,sh=im.naturalHeight/4;ctx.save();ctx.translate(x,y+bob);ctx.scale(face,1);ctx.drawImage(im,index%5*sw,Math.floor(index/5)*sh,sw,sh,-size/2,-size+8,size,size);ctx.restore();}
-function drawWalking(index,x,y,face,time){const im=images.walk;if(!im){drawSprite(index,x,y,118,face);return;}const frame=Math.floor(time/130)%4,sw=im.naturalWidth/10,sh=im.naturalHeight/4,size=118,w=size*sw/sh;ctx.fillStyle='#051a2966';ctx.beginPath();ctx.ellipse(x,y+4,27,7,0,0,Math.PI*2);ctx.fill();ctx.save();ctx.translate(x,y);ctx.scale(face,1);ctx.drawImage(im,index*sw,frame*sh,sw,sh,-w/2,-size+8,w,size);ctx.restore();}
+// The walking sheet is unevenly spaced. Crop through the transparent gaps
+// around each character and pose so mirroring never shows a neighboring sprite.
+const walkColumns = [
+  [31, 174], [215, 346], [373, 519], [556, 702], [717, 865],
+  [900, 1038], [1058, 1213], [1253, 1390], [1401, 1560], [1584, 1760]
+];
+const walkRows = [[6, 228], [230, 447], [448, 667], [670, 885]];
+function drawWalking(index, x, y, face, time) {
+  const im = images.walk;
+  if (!im) {
+    drawSprite(index, x, y, 118, face);
+    return;
+  }
+
+  const frame=Math.floor(time/130)%4;
+  const [left, right] = walkColumns[index];
+  const [top, bottom] = walkRows[frame];
+  const sourceWidth = right - left;
+  const sourceHeight = bottom - top;
+  const scale = 118 / 222;
+  const width = sourceWidth * scale;
+  const height = sourceHeight * scale;
+
+  ctx.fillStyle = '#051a2966';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 4, 27, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(face, 1);
+  ctx.drawImage(im, left, top, sourceWidth, sourceHeight, -width / 2, 8 - height, width, height);
+  ctx.restore();
+}
 function label(text,x,y,active=false){ctx.font='600 13px "Microsoft JhengHei",sans-serif';const w=ctx.measureText(text).width+20;ctx.fillStyle=active?'#edcd91':'#092837dc';ctx.beginPath();ctx.roundRect(x-w/2,y-16,w,24,6);ctx.fill();ctx.fillStyle=active?'#18323c':'#fff0cf';ctx.textAlign='center';ctx.fillText(text,x,y+1);ctx.textAlign='left';}
 const propSpecs={board:[0,146],sign:[1,132],bag:[2,94],radio:[3,100],cave:[4,178],aid:[5,108],rock:[6,144],barrier:[7,144],gate:[8,140]};
 function object(n,time){const im=images.props,spec=propSpecs[n.art];if(!im||!spec)return;const [index,baseSize]=spec,size=n.size||baseSize,sw=im.naturalWidth/3,sh=im.naturalHeight/3;ctx.drawImage(im,index%3*sw,Math.floor(index/3)*sh,sw,sh,n.x-size/2,n.y-size+8,size,size);}
