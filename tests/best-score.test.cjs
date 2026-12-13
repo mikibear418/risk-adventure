@@ -30,17 +30,17 @@ test('伺服器保留較佳同名成績時，較差回合不會無限重送',asy
 });
 function strict(){
  const s=E.create('旅人','soma',0);s.runId='strict-full-run-123';
- for(const id of Object.keys(D.people))E.solveNpcRisk(s,id,D.people[id].riskQuiz.answer);
+ for(const id of Object.keys(D.people))E.recordWitness(s,id);
  for(const scene of ['school','mountain','sea']){E.enter(s,scene);E.observe(s,scene);E.deduce(s,scene,D.mysteries[scene].answer,D.mysteries[scene].support);}
- for(const [id,ev] of Object.entries(D.riskEvents))for(const step of ev.steps)E.resolveRiskEvent(s,id,step.options.filter(o=>o.correct).map(o=>o.id));s.energy=75;return s;
+ for(const scene of ['school','mountain','sea']){E.enter(s,scene);const q=E.discover(s,'test',()=>0);E.chooseRisk(s,q.id,true);E.resolveRiskEvent(s,q.id,D.riskEvents[q.id].answer);}s.energy=75;return s;
 }
 test('嚴格完美條件每一項都必須成立，不能漏NPC或事件、補考或體力不足',()=>{
  assert.equal(E.canPerfect(strict()),true);
- for(const mutate of [s=>s.npcQuizSolved.pop(),s=>s.npcQuizAttempts.guard=2,s=>s.attempts.sea=2,s=>s.riskEventFailures.quake=1,s=>s.riskEventCleared.pop(),s=>s.riskEventProgress.quake=1,s=>s.energy=74.999,s=>s.observed.pop()]){const s=strict();mutate(s);assert.equal(E.canPerfect(s),false);}
+ for(const mutate of [s=>s.met.pop(),s=>s.attempts.sea=2,s=>s.sideQuests.school.status='failed',s=>s.sideQuests.mountain.status='skipped',s=>delete s.sideQuests.sea,s=>s.energy=74.999,s=>s.observed.pop()]){const s=strict();mutate(s);assert.equal(E.canPerfect(s),false);}
 });
 test('抵達救援站後補齊NPC仍能升級，結局在最後回報時重算',()=>{
- const s=strict();s.met=s.met.filter(id=>!['commander','rescued'].includes(id));s.npcQuizSolved=s.npcQuizSolved.filter(id=>!['commander','rescued'].includes(id));delete s.npcQuizAttempts.commander;delete s.npcQuizAttempts.rescued;
- E.rescue(s);assert.equal(s.pendingEnding,'good');for(const id of ['commander','rescued'])E.solveNpcRisk(s,id,D.people[id].riskQuiz.answer);
+ const s=strict();s.met=s.met.filter(id=>!['commander','rescued'].includes(id));
+ E.rescue(s);assert.equal(s.pendingEnding,'good');for(const id of ['commander','rescued'])E.recordWitness(s,id);
  E.finish(s,s.pendingEnding,1000);assert.equal(s.ending,'perfect');assert.match(E.score(s).run_id,/^perfect-acc3-v46-/);
  const low=strict();E.rescue(low);low.energy=74;E.finish(low,'perfect',1000);assert.equal(low.ending,'good');
  const bypass=strict();E.finish(bypass,'perfect',1000);assert.equal(bypass.ending,'good');

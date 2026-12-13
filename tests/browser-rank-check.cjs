@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,'..'),errors=[],requests=[];
 const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.url,'http://localhost').pathname==='/'?'index.html':decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!p.startsWith(root+path.sep)){res.writeHead(403).end();return;}try{res.setHeader('Content-Type',p.endsWith('.js')?'text/javascript':p.endsWith('.css')?'text/css':'text/html');res.end(fs.readFileSync(p));}catch{res.writeHead(404).end();}});
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
- const browser=await playwright.chromium.launch({channel:'msedge',headless:true});
+ const browser=await playwright.chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'msedge'}),headless:true});
  try{for(const mobile of [false,true]){
   const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},isMobile:mobile,hasTouch:mobile}),p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
   const row=(id,name,ms)=>({run_id:id,player_name:name,character_name:'澤見蒼真',ending_type:'good',clues_collected:3,clear_time_ms:ms,created_at:'2026-12-07T00:00:00Z'});
@@ -21,9 +21,9 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   await p.locator('#close-modal').click();await p.locator('#name').fill('新旅人');await p.locator('#start-form button').click();await p.locator('[data-character="soma"]').click();await p.locator('#depart').click();
   await p.evaluate(()=>{
    state=E.create('新旅人','soma',performance.now());state.runId='browser-strict-123';
-   for(const id of Object.keys(D.people))E.solveNpcRisk(state,id,D.people[id].riskQuiz.answer);
+   for(const id of Object.keys(D.people))E.recordWitness(state,id);
    for(const scene of ['school','mountain','sea']){E.enter(state,scene);E.observe(state,scene);E.deduce(state,scene,D.mysteries[scene].answer,D.mysteries[scene].support);}
-   for(const [id,ev] of Object.entries(D.riskEvents))for(const step of ev.steps)E.resolveRiskEvent(state,id,step.options.filter(o=>o.correct).map(o=>o.id));
+   for(const scene of ['school','mountain','sea']){E.enter(state,scene);const q=E.discover(state,'test',()=>0);E.chooseRisk(state,q.id,true);E.resolveRiskEvent(state,q.id,D.riskEvents[q.id].answer);}
    state.energy=75;E.rescue(state);finish('good');
   });assert.equal(await p.evaluate(()=>state.ending),'perfect');assert.equal(await p.locator('#perfect-achievement-banner').isVisible(),true);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await ctx.close();

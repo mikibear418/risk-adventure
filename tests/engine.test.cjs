@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),D=require('../data.js'),E=require('../engine.js');
 function completeStrict(s){
- for(const id of E.PERFECT_REQUIRED_NPCS)E.solveNpcRisk(s,id,D.people[id].riskQuiz.answer);
- for(const [id,ev] of Object.entries(D.riskEvents))for(const step of ev.steps)E.resolveRiskEvent(s,id,step.options.filter(o=>o.correct).map(o=>o.id));
+ for(const id of E.PERFECT_REQUIRED_NPCS)E.recordWitness(s,id);
+ for(const scene of ['school','mountain','sea']){E.enter(s,scene);const q=E.discover(s,'test',()=>0);E.chooseRisk(s,q.id,true);E.resolveRiskEvent(s,q.id,D.riskEvents[q.id].answer);}
 }
 test('完整三線索 → 專業救援 → 成功結局／計時固定',()=>{const s=E.create('小海','soma',100);for(const id of ['school','mountain','sea']){E.enter(s,id);E.collect(s,id);E.collect(s,id);}assert.equal(s.clues.length,3);assert.equal(s.notes.length,3);E.rescue(s);assert.equal(s.scene,'station');assert.equal(s.pendingEnding,'good');E.finish(s,s.pendingEnding,10100);assert.equal(s.elapsedMs,10000);assert.equal(E.finish(s,'bad',99999),false);assert.equal(E.score(s).ending_type,'good');assert.equal(E.format(10000),'00:10.0');});
 test('線索不足但通報 → 普通結局',()=>{const s=E.create('旅人','nagi',0);E.collect(s,'school');E.enter(s,'sea');E.rescue(s);assert.equal(s.pendingEnding,'normal');E.finish(s,'normal',5000);assert.equal(E.score(s).clues_collected,1);});
@@ -41,7 +41,7 @@ test('隱藏結局不能只靠蒐集三條線索；錯誤推理或體力不足�
  }
 });
 
-test('十位NPC與六事件零失誤，體力75為及格門檻；標記不影響一般成功榜',()=>{
+test('十位NPC及三區支線皆完成，體力75為及格門檻；標記不影響一般成功榜',()=>{
  const s=E.create('同學','mio',10);s.runId='run-achievement-0001';
  for(const scene of ['school','mountain','sea']){E.enter(s,scene);E.observe(s,scene);const q=D.mysteries[scene];s.met.push(...q.witnesses);assert.equal(E.deduce(s,scene,q.answer,q.support),'solved');}
  completeStrict(s);
@@ -65,121 +65,52 @@ test('正確度只算三關首次提交完全正確，不以通關時間加分',
  assert.equal(E.score(s).run_id,'acc2-run-accuracy-12345');
 });
 
-test('十位 NPC 均有與自身證詞相關的自然或人為風險推理，完整選項與回應',()=>{
- const ids=Object.keys(D.people);
- assert.equal(ids.length,10);
- for(const id of ids){
-  const q=D.people[id].riskQuiz;
-  assert.ok(q,id+'缺少風險推理題');
-  assert.ok(/風險/.test(q.kind),id+'缺少風險分類');
-  assert.equal(q.options.length,3);
-  assert.ok(q.options.every(o=>o.text.length>8&&o.feedback.length>16));
-  assert.ok(q.options.some(o=>o.id===q.answer));
-  assert.ok(q.hint.length>20);
- }
+test('NPC 證詞不需要答題，重複對話也不重複記錄',()=>{
+ const s=E.create('學生','soma');const q=D.mysteries.school;E.observe(s,'school');
+ for(const id of q.witnesses){assert.equal(E.recordWitness(s,id),true);assert.equal(E.recordWitness(s,id),false);}
+ assert.equal(E.canReason(s,'school'),true);assert.equal(E.deduce(s,'school',q.answer,q.support),'solved');
 });
-test('NPC 猜錯扣十點、保留補充解釋，答對才提供完整提示與證人資格',()=>{
- const s=E.create('冒險者','soma',0);const q=D.people.guard.riskQuiz;
- const wrong=q.options.find(x=>x.id!==q.answer);
- const r1=E.solveNpcRisk(s,'guard',wrong.id);
- assert.equal(r1.status,'wrong');assert.equal(r1.loss,10);assert.equal(s.energy,70);
- assert.ok(r1.feedback.length>15);assert.equal(s.met.includes('guard'),false);assert.equal(s.npcQuizSolved.length,0);
- const r2=E.solveNpcRisk(s,'guard',q.answer);
- assert.equal(r2.status,'correct');assert.ok(r2.hint.length>15);
- assert.equal(s.energy,70);assert.ok(s.met.includes('guard'));
- assert.ok(s.npcQuizSolved.includes('guard'));
- assert.equal(E.solveNpcRisk(s,'guard',wrong.id).status,'already');
- assert.equal(s.energy,70);
-});
-test('答錯十次耗盡體力、所有關鍵證人答對後才可開始主線推理',()=>{
- const s=E.create('冒險者','soma',0);s.energy=100;
- const q=D.people.guard.riskQuiz;const wrong=q.options.find(x=>x.id!==q.answer).id;
- E.observe(s,'school');
- assert.equal(E.canReason(s,'school'),false);
- for(let i=0;i<10;i++)E.solveNpcRisk(s,'guard',wrong);
- assert.equal(s.energy,0);
- assert.equal(E.solveNpcRisk(s,'guard',q.answer).status,'correct');
- assert.equal(E.canReason(s,'school'),true);
-});
-test('答對十位NPC與三關推理後，還必須完成六事件才有完美資格',()=>{
- const s=E.create('旅人','mio',0);s.runId='npc-riddle-flow-123';
- for(const id of E.PERFECT_REQUIRED_NPCS){
-  const result=E.solveNpcRisk(s,id,D.people[id].riskQuiz.answer);
-  assert.equal(result.status,'correct',id);
- }
+test('九個支線場景資料完整，三區各有三種情境及三個行動',()=>{
  for(const scene of ['school','mountain','sea']){
-  E.enter(s,scene);
-  E.observe(s,scene);
-  const q=D.mysteries[scene];
-  assert.equal(E.deduce(s,scene,q.answer,q.support),'solved');
- }
- s.energy=75;
- assert.equal(E.canPerfect(s),false);completeStrict(s);
- assert.equal(E.canPerfect(s),true);
- E.rescue(s);assert.equal(s.pendingEnding,'perfect');
-});
-
-test('途中耗盡體力中止也有獨立可辨識之排名資料',()=>{
- const s=E.create('風險提醒','soma',0);s.runId='run-stop-by-energy-123';s.energy=0;
- E.finish(s,'stop',37000);
- const r=E.score(s);
- assert.equal(r.ending_type,'failed');
- assert.equal(r.clear_time_ms,37000);
- assert.equal(r.run_id,'stop-acc0-run-stop-by-energy-123');
-});
-
-test('6種自然與人為複合風險事件均具有兩階段各5選項及迷思陷阱',()=>{
- assert.deepEqual(Object.keys(D.riskEvents).sort(),['barrier','cave','fire','flood','quake','ridge']);
- for(const [id,event] of Object.entries(D.riskEvents)){
-  assert.equal(event.steps.length,2,id);
-  for(const step of event.steps){
-   assert.equal(step.options.length,5,id);
-   assert.equal(step.options.filter(x=>x.correct).length,3,id);
-   assert.equal(step.options.filter(x=>!x.correct).length,2,id);
-   assert.ok(step.options.every(x=>x.why&&x.why.length>10));
-  }
+  const pool=Object.values(D.riskEvents).filter(e=>e.scene===scene);assert.equal(pool.length,3);
+  for(const ev of pool){assert.ok(ev.detail.length>50);assert.equal(ev.options.length,3);assert.equal(ev.options.filter(o=>o.id===ev.answer).length,1);}
  }
 });
-test('每一風險事件必須複選完整安全條件，才能兩階段平安脫離',()=>{
- for(const [id,ev] of Object.entries(D.riskEvents)){
-  const s=E.create('學生','soma',0);const first=ev.steps[0].options.filter(x=>x.correct).map(x=>x.id);
-  assert.equal(E.resolveRiskEvent(s,id,first).status,'next',id);
-  assert.equal(E.riskEventStep(s,id).index,1,id);
-  const second=ev.steps[1].options.filter(x=>x.correct).map(x=>x.id);
-  const r=E.resolveRiskEvent(s,id,second);
-  assert.equal(r.status,'survived',id);assert.ok(s.riskEventCleared.includes(id));
-  assert.ok(s.notes.some(n=>n.includes(ev.title)));
-  const after=E.resolveRiskEvent(s,id,second);
-  assert.equal(after.status,'already');assert.equal(s.energy,80);
+test('第一或第二個不同來源隨機觸發，重複來源、重訪及其它來源不重抽',()=>{
+ for(const trigger of [0,.99]){const s=E.create('學生','soma');const first=E.discover(s,'npc',()=>trigger);
+  assert.equal(!!first,trigger===0);assert.equal(E.discover(s,'npc',()=>0),null);
+  const q=first||E.discover(s,'object',()=>0);assert.equal(q.status,'offered');
+  assert.equal(E.discover(s,'other',()=>0),null);assert.equal(E.chooseRisk(s,q.id,false),true);
+  assert.equal(E.chooseRisk(s,q.id,true),false);assert.equal(E.resolveRiskEvent(s,q.id,D.riskEvents[q.id].answer).status,'locked');assert.equal(s.energy,80);
+  E.enter(s,'mountain');E.enter(s,'school');assert.equal(E.discover(s,'new',()=>0),null);assert.equal(s.sideQuests.school.status,'skipped');
  }
 });
-test('誤選迷思與漏選都扣10體力、清空階段並強制重新闖關',()=>{
- const s=E.create('學生','soma',0),id='fire',ev=D.riskEvents[id];
- const correct=ev.steps[0].options.filter(x=>x.correct).map(x=>x.id);
- assert.equal(E.resolveRiskEvent(s,id,correct).status,'next');
- const wrong=ev.steps[1].options.filter(x=>x.correct).map(x=>x.id);
- wrong.push(ev.steps[1].options.find(x=>!x.correct).id);
- const r=E.resolveRiskEvent(s,id,wrong);
- assert.equal(r.status,'retry');
- assert.equal(r.loss,10);assert.equal(s.energy,70);
- assert.equal(E.riskEventStep(s,id).index,0);
- assert.ok(r.flaws.some(x=>x.includes('迷思陷阱')));
- assert.equal(E.resolveRiskEvent(s,id,correct.slice(0,2)).status,'retry');
- assert.equal(s.energy,60);assert.equal(s.riskEventFailures.fire,2);
-});
-test('不可用空白選擇、重複選擇或不存在的道具跳關',()=>{
- const s=E.create('學生','soma',0);
- for(const values of [[],['a','a'],['z']]){
-  assert.equal(E.resolveRiskEvent(s,'quake',values).status,'invalid');
-  assert.equal(s.energy,80);
-  assert.equal(E.riskEventStep(s,'quake').index,0);
+test('每區情境及正確行動位置都能隨機改變',()=>{
+ for(const scene of ['school','mountain','sea']){
+  const ids=new Set(),positions=new Set();
+  for(let i=0;i<100;i++){const s=E.create('學生','soma');E.enter(s,scene);const q=E.discover(s,'a')||E.discover(s,'b');ids.add(q.id);positions.add(q.order.indexOf(D.riskEvents[q.id].answer));}
+  assert.equal(ids.size,3);assert.equal(positions.size,3);
  }
 });
-test('風險關卡體力不低於零且能進入既有冒險中止結局',()=>{
- const s=E.create('學生','soma',0),id='cave',bad=D.riskEvents[id].steps[0].options.find(x=>!x.correct).id;
- for(let i=0;i<9;i++)E.resolveRiskEvent(s,id,[bad]);
- assert.equal(s.energy,0);
- assert.equal(E.finish(s,'stop',10000),true);
- assert.equal(E.resolveRiskEvent(s,id,['a']).status,'invalid');
+test('接受後只能提交一次；答錯扣10且不可再答、答對不能重複刷紀錄',()=>{
+ for(const correct of [false,true]){
+  const s=E.create('學生','soma'),q=E.discover(s,'a',()=>0),ev=D.riskEvents[q.id];
+  assert.equal(E.resolveRiskEvent(s,q.id,ev.answer).status,'locked');
+  assert.equal(E.chooseRisk(s,q.id,true),true);assert.equal(E.chooseRisk(s,q.id,false),false);
+  assert.equal(E.resolveRiskEvent(s,q.id,'not-an-option').status,'invalid');
+  const chosen=correct?ev.answer:ev.options.find(o=>o.id!==ev.answer).id;
+  assert.equal(E.resolveRiskEvent(s,q.id,chosen).status,correct?'passed':'failed');
+  assert.equal(E.resolveRiskEvent(s,q.id,ev.answer).status,'locked');assert.equal(s.energy,correct?80:70);assert.equal(s.levelRecords.length,1);assert.equal(s.clues.length,0);assert.equal(E.accuracyPoints(s),0);
+ }
 });
-
+test('支線跳過仍可取得主線線索並正常救援',()=>{
+ const s=E.create('學生','soma');for(const [scene,q] of Object.entries(D.mysteries)){
+  E.enter(s,scene);const ev=E.discover(s,'a',()=>0);E.chooseRisk(s,ev.id,false);E.observe(s,scene);q.witnesses.forEach(id=>E.recordWitness(s,id));assert.equal(E.deduce(s,scene,q.answer,q.support),'solved');
+ }
+ E.rescue(s);assert.equal(s.pendingEnding,'good');assert.equal(E.accuracyPoints(s),3);
+});
+test('支線錯誤体力耗盡仍有中止結局',()=>{
+ const s=E.create('學生','soma');s.energy=5;const q=E.discover(s,'a',()=>0);E.chooseRisk(s,q.id,true);
+ E.resolveRiskEvent(s,q.id,D.riskEvents[q.id].options.find(o=>o.id!==D.riskEvents[q.id].answer).id);
+ assert.equal(s.energy,0);assert.equal(E.finish(s,'stop',10000),true);
+});

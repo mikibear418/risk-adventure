@@ -11,121 +11,65 @@ function setSprite(el,i){el.style.cssText=spriteStyle(i);}
 function show(id){screen=id;for(const el of document.querySelectorAll('.screen'))el.classList.toggle('hidden',el.id!==id);keys.clear();path=[];autoEntity=null;window.scrollTo(0,0);}
 function choices(items){$('choices').replaceChildren();for(const item of items){const b=document.createElement('button');b.type='button';b.className='choice'+(item.danger?' danger':'');b.textContent=item.text;b.disabled=!!item.disabled;b.onclick=item.action;$('choices').append(b);}}
 function say(title,text,voiceId=null,index=null){dialogueOpen=true;keys.clear();path=[];autoEntity=null;$('dialogue').innerHTML=(index===null?'':'<div class="sprite npc-face" style="'+spriteStyle(index)+'"></div>')+'<strong class="speaker">'+esc(title)+'</strong><p class="dialogue-text">'+esc(text)+'</p>';$('replay').classList.toggle('hidden',!voiceId);if(voiceId)sound.speak(voiceId);else sound.stopVoice();}
-function closeTalk(){if(state)state.activeRiskEvent=null;dialogueOpen=false;sound.stopVoice();sound.setTrack(state.scene);$('dialogue').innerHTML='<strong class="speaker">探索日誌</strong><p>'+esc(D.scenes[state.scene].intro)+'</p>';$('replay').classList.add('hidden');choices([]);$('world').focus({preventScroll:true});}
-function hud(){if(!state)return;$('inventory').innerHTML=(state.inventory||[]).map(item=>'<li>'+esc(item.name||item.id)+' × '+esc(item.quantity||1)+'</li>').join('')||'<li>尚未取得證據物品</li>';$('level-records').innerHTML=(state.levelRecords||[]).map(r=>'<li>'+esc(r.id.startsWith('risk-')?D.riskEvents[r.id.slice(5)]?.title||r.id:D.mysteries[r.id.slice(8)]?.title||r.id)+'：已通過'+'</li>').join('')||'<li>尚無通關紀錄</li>';const c=D.characters.find(x=>x.id===state.character);$('weather').textContent=D.scenes[state.scene].weather;$('energy').textContent=state.energy.toFixed(1);$('energy-meter').value=state.energy;$('clues').textContent=state.clues.length+' / 3';$('timer').textContent=E.format(state.ending?state.elapsedMs:performance.now()-state.startedAt);$('skill').disabled=state.skillScenes.includes(state.scene)||!!state.ending||dialogueOpen;$('skill').textContent=state.skillScenes.includes(state.scene)?'✓ 本場景已使用技能':'空白鍵 · '+c.skill;$('notes').innerHTML=state.notes.length?state.notes.map(n=>'<li>'+esc(n)+'</li>').join(''):'<li>還沒有調查線索。</li>';}
+function closeTalk(){dialogueOpen=false;sound.stopVoice();sound.setTrack(state.scene);$('dialogue').innerHTML='<strong class="speaker">探索日誌</strong><p>'+esc(D.scenes[state.scene].intro)+'</p>';$('replay').classList.add('hidden');choices([]);$('world').focus({preventScroll:true});}
+function hud(){if(!state)return;$('inventory').innerHTML=(state.inventory||[]).map(item=>'<li>'+esc(item.name||item.id)+' × '+esc(item.quantity||1)+'</li>').join('')||'<li>尚未取得證據物品</li>';$('level-records').innerHTML=(state.levelRecords||[]).map(r=>'<li>'+esc(r.id.startsWith('risk-')?D.riskEvents[r.id.slice(5)]?.title||r.id:D.mysteries[r.id.slice(8)]?.title||r.id)+'：'+esc(({passed:'已完成',failed:'已結束（判斷未達成）',skipped:'已封存',solved:'已通過'})[r.status]||'已記錄')+'</li>').join('')||'<li>尚無通關紀錄</li>';const c=D.characters.find(x=>x.id===state.character);$('weather').textContent=D.scenes[state.scene].weather;$('energy').textContent=state.energy.toFixed(1);$('energy-meter').value=state.energy;$('clues').textContent=state.clues.length+' / 3';$('timer').textContent=E.format(state.ending?state.elapsedMs:performance.now()-state.startedAt);$('skill').disabled=state.skillScenes.includes(state.scene)||!!state.ending||dialogueOpen;$('skill').textContent=state.skillScenes.includes(state.scene)?'✓ 本場景已使用技能':'空白鍵 · '+c.skill;$('notes').innerHTML=state.notes.length?state.notes.map(n=>'<li>'+esc(n)+'</li>').join(''):'<li>還沒有調查線索。</li>';}
 function enterScene(id){E.enter(state,id);player={x:120,y:490,face:1};path=[];autoEntity=null;lastNear='';const s=D.scenes[id];$('chapter').textContent=s.chapter;$('scene-title').textContent=s.title;$('world-label').textContent=s.name;$('quest').textContent=s.objective;$('optional-hint').textContent=s.quest;$('optional-help').open=false;const c=D.characters.find(x=>x.id===state.character);$('companion-name').textContent=c.name;setSprite($('companion-sprite'),c.sprite);$('skill-hint').textContent=c.description;show('game');say(s.name,s.intro,'scene-'+id);dialogueOpen=false;choices([]);$('world').focus({preventScroll:true});sound.setTrack(id);hud();}
-function finish(type){if(!E.finish(state,type,performance.now()))return;type=state.ending;sound.stopVoice();sound.setTrack(['good','perfect'].includes(type)?'good':'sad');const e=D.endings[type];$('ending-type').textContent=e.label;$('ending-title').textContent=e.title;$('ending-story').textContent=state.name+'，'+e.text;$('knowledge').textContent=e.knowledge;const c=D.characters.find(x=>x.id===state.character);setSprite($('ending-sprite'),c.sprite);$('ending-stats').innerHTML='<span>'+esc(c.name)+'</span><span>時間 '+E.format(state.elapsedMs)+'</span><span>線索 '+state.clues.length+'/3</span><span>體力 '+state.energy.toFixed(1)+'</span>'+(type==='perfect'?'<span class="perfect-achievement-stat">✦ 山海守望者 · 隱藏成就解鎖</span>':type==='bad'?'<span class="failed-ending-stat">⚠ 危險冒進 · 失敗紀錄</span>':type==='stop'?'<span class="failed-ending-stat">⚑ 體力耗盡／冒險中止</span>':'');$('submit-score').classList.toggle('hidden',!['perfect','good','normal','bad','stop'].includes(type));$('submit-score').disabled=false;$('save-status').textContent='';$('submit-score').textContent='儲存通關成績';$('ending').classList.toggle('perfect-ending',type==='perfect');let achievement=$('perfect-achievement-banner');if(!achievement){achievement=document.createElement('div');achievement.id='perfect-achievement-banner';achievement.className='perfect-achievement-banner';achievement.setAttribute('role','status');$('ending-type').insertAdjacentElement('afterend',achievement);}achievement.hidden=type!=='perfect';achievement.innerHTML=type==='perfect'?'<span class="perfect-achievement-emblem" aria-hidden="true">✦</span><span><strong>SECRET PERFECT ENDING</strong><small>山海守望者 · 隱藏完美結局達成</small></span>':'';show('ending');if(type!=='perfect')sound.speak('ending-'+type);if(['perfect','good','normal','bad','stop'].includes(type))persistScore(state);}
+function finish(type){if(!E.finish(state,type,performance.now()))return;type=state.ending;sound.stopVoice();sound.setTrack(['good','perfect'].includes(type)?'good':'sad');const e=D.endings[type];$('ending-type').textContent=e.label;$('ending-title').textContent=e.title;$('ending-story').textContent=state.name+'，'+e.text;$('knowledge').textContent=e.knowledge;const c=D.characters.find(x=>x.id===state.character);setSprite($('ending-sprite'),c.sprite);$('ending-stats').innerHTML='<span>'+esc(c.name)+'</span><span>時間 '+E.format(state.elapsedMs)+'</span><span>線索 '+state.clues.length+'/3</span><span>體力 '+state.energy.toFixed(1)+'</span><span>支線完成 '+Object.values(state.sideQuests).filter(q=>q.status==='passed').length+'／3</span>'+(type==='perfect'?'<span class="perfect-achievement-stat">✦ 山海守望者 · 隱藏成就解鎖</span>':type==='bad'?'<span class="failed-ending-stat">⚠ 危險冒進 · 失敗紀錄</span>':type==='stop'?'<span class="failed-ending-stat">⚑ 體力耗盡／冒險中止</span>':'');$('submit-score').classList.toggle('hidden',!['perfect','good','normal','bad','stop'].includes(type));$('submit-score').disabled=false;$('save-status').textContent='';$('submit-score').textContent='儲存通關成績';$('ending').classList.toggle('perfect-ending',type==='perfect');let achievement=$('perfect-achievement-banner');if(!achievement){achievement=document.createElement('div');achievement.id='perfect-achievement-banner';achievement.className='perfect-achievement-banner';achievement.setAttribute('role','status');$('ending-type').insertAdjacentElement('afterend',achievement);}achievement.hidden=type!=='perfect';achievement.innerHTML=type==='perfect'?'<span class="perfect-achievement-emblem" aria-hidden="true">✦</span><span><strong>SECRET PERFECT ENDING</strong><small>山海守望者 · 隱藏完美結局達成</small></span>':'';show('ending');if(type!=='perfect')sound.speak('ending-'+type);if(['perfect','good','normal','bad','stop'].includes(type))persistScore(state);}
 function getEntities(){const s=D.scenes[state.scene];return [...s.npcs.map(([id,x,y])=>({id,x,y,type:'npc',name:D.people[id].name,sprite:D.people[id].sprite})),...s.objects.map(([id,name,x,y,art])=>({id,name,x,y,art,type:'object'}))];}
 function nearest(){return getEntities().map(e=>({...e,d:Math.hypot(player.x-e.x,player.y-e.y)})).filter(e=>e.d<85).sort((a,b)=>a.d-b.d)[0];}
 function investigate(which){const q=D.mysteries[which];E.observe(state,which);hud();say(q.title,q.observation+(state.clues.includes(which)?'\n\n你已記錄這一段推論，可再核對一次。':E.canReason(state,which)?'\n\n觀察與目擊說法已在筆記裡。你準備怎麼解釋？':'\n\n這份物件記錄還缺少一個現場來源。先找能核對內容的人，再回來提出判斷。'));choices([{text:'整理假設與證據',disabled:!E.canReason(state,which)||state.clues.includes(which),action:()=>hypotheses(which)},{text:'收起觀察，繼續查證',action:closeTalk}]);}
 function hypotheses(which){const q=D.mysteries[which];say(q.title,q.question);choices([...E.order(state,q.hypotheses,which+'hypothesis').map(o=>({text:o.text,action:()=>supporting(which,o.id)})),{text:'返回物件觀察',action:()=>investigate(which)}]);}
 function supporting(which,hypothesis){const q=D.mysteries[which],chosen=q.hypotheses.find(o=>o.id===hypothesis);say('推論依據','你的假設：'+chosen.text+'\n\n哪一組已取得的證據能支持這項假設？');choices([...E.order(state,q.supports,which+'support').map(o=>({text:o.text,action:()=>resolveReasoning(which,hypothesis,o.id)})),{text:'重新選擇假設',action:()=>hypotheses(which)}]);}
 function resolveReasoning(which,hypothesis,support){const q=D.mysteries[which],result=E.deduce(state,which,hypothesis,support);hud();if(state.energy<=0){finish('stop');return;}say(result==='solved'?'推論已記錄':'還有一處對不上',result==='solved'?q.reflection:q.retry);choices([{text:result==='solved'?'帶著推論繼續探索':'回看觀察與證詞',action:result==='solved'?closeTalk:()=>investigate(which)}]);}
-function npcRiskStart(id){
- const p=D.people[id],q=p.riskQuiz;
- if(!q){say(p.name+' · '+p.role,p.text,p.voice,p.sprite);choices([{text:'結束對話',action:closeTalk}]);return;}
- if(state.npcQuizSolved?.includes(id)){
-  say(p.name+' · 已完成風險推理',p.text+'\n\n【已解鎖的完整提示】'+q.hint,null,p.sprite);
-  const next=[{text:'將提示記在筆記裡，繼續探索',action:closeTalk}];
-  if(id==='commander')next.unshift({text:'確認救援結果，完成回報',action:()=>finish(state.pendingEnding||'normal')});
-  if(id==='stranger')next.push({text:'拒絕核對，擅闖封鎖路線（高風險）',danger:true,action:()=>riskEventStart('barrier')});
-  choices(next);return;
- }
- say(p.name+' · '+p.role,p.text+'\n\n這段證詞有尚待判斷的風險。先完成互動推理，才會取得可用的提示；猜錯扣 10 點體力。',p.voice,p.sprite);
- const actions=[
-  {text:'開始風險推理｜'+q.kind,action:()=>npcRiskQuestion(id)},
-  {text:'先去觀察其他線索，稍後再問',action:closeTalk}
- ];
- if(id==='commander')actions.push({text:'已有足夠資訊，現在完成救援回報',action:()=>finish(state.pendingEnding||'normal')});
- if(id==='stranger')actions.push({text:'直接跟隨陌生人翻越圍籬（高風險）',danger:true,action:()=>riskEventStart('barrier')});
- choices(actions);
+// A side story interrupts a newly discovered clue, not an NPC's testimony.
+function afterDiscovery(source,resume){
+ const run=state,encounter=E.discover(run,source);
+ if(!encounter){resume();return;}
+ const ev=D.riskEvents[encounter.id],id=encounter.id;
+ const next=()=>{if(state===run&&!run.ending){sound.setTrack(run.scene);resume();hud();}};
+ sound.setTrack('danger');
+ say('✦ 支線異聞｜'+ev.title,ev.intro+'\n\n你找到一段未完成的事件紀錄。是否進入情境推演，替當時的旅人作出一次決定？封存或接受後，本次冒險都不能重新選擇。');
+ choices([{text:'接下支線 · 閱讀事件',action:()=>{
+  if(state!==run||!E.chooseRisk(run,id,true))return;
+  say('✦ '+ev.title,ev.detail+'\n\n現在，由你決定旅人下一步做什麼。選定行動即確認，不可重來。');
+  choices(encounter.order.map(key=>{const opt=ev.options.find(o=>o.id===key);return {text:opt.text,action:()=>{
+    if(state!==run)return;
+    const result=E.resolveRiskEvent(run,id,key);
+    if(!['passed','failed'].includes(result.status))return;
+    hud();if(run.energy<=0){finish('stop');return;}
+    say('事件紀錄已更新｜'+ev.title,result.outcome+(result.loss?'\n\n推演代價：體力 −10。':'')+'\n\n這段異聞已結束，原有線索仍可繼續調查。');
+    choices([{text:'合上紀錄，繼續探索',action:next}]);
+  }};}));
+ }},{text:'封存紀錄 · 繼續原任務',action:()=>{
+  if(state!==run||!E.chooseRisk(run,id,false))return;hud();next();
+ }}]);
 }
-function npcRiskQuestion(id){
- const p=D.people[id],q=p.riskQuiz;
- say(p.name+'｜風險推理：'+q.kind,p.text+'\n\n【推理問題】'+q.question+'\n\n請選擇最能根據現有證據、同時降低風險的判斷。',null,p.sprite);
- choices([...E.order(state,q.options,'risk-'+id).map(opt=>({text:opt.text,action:()=>npcRiskAnswer(id,opt.id)})),{text:'暫不作答，回到證詞',action:()=>npcRiskStart(id)}]);
-}
-function npcRiskAnswer(id,choiceId){
- const p=D.people[id],q=p.riskQuiz,selected=q.options.find(o=>o.id===choiceId),result=E.solveNpcRisk(state,id,choiceId);
- if(result.status==='invalid')return npcRiskStart(id);
- hud();
- if(result.status==='correct'||result.status==='already'){
-  sound.setTrack(state.scene);
-  say(p.name+'｜推理正確 · 提示已解鎖',
-   '【你選擇的判斷】'+selected.text+'\n\n【你的選擇為何合理】'+result.feedback+'\n\n【NPC 補充的關鍵提示】'+q.hint+'\n\n【風險管理回顧】這是一項「'+q.kind+'」的問題。應區分已確認與待確認的資訊，不因急迫就越過安全界線。'+(result.status==='correct'?'\n\n✓ 已記錄證詞與提示；目前體力 '+Math.ceil(state.energy)+'。':''),
-   null,p.sprite);
-  const actions=[{text:'了解，收起筆記繼續探索',action:closeTalk}];
-  if(id==='commander')actions.unshift({text:'帶著正確結論完成救援回報',action:()=>finish(state.pendingEnding||'normal')});
+function npcTalk(id){
+ const p=D.people[id];E.recordWitness(state,id);hud();
+ const resume=()=>{say(p.name+' · '+p.role,p.text,p.voice,p.sprite);
+  const actions=[{text:'記下證詞，繼續探索',action:closeTalk}];
+  if(id==='commander')actions.unshift({text:'確認救援結果，完成回報',action:()=>finish(state.pendingEnding||'normal')});
   choices(actions);
-  return;
- }
- if(state.energy<=0){finish('stop');return;}
- sound.setTrack('danger');
- say(p.name+'｜推理需要修正 · 體力 -10',
- '【你選擇的判斷】'+selected.text+'\n\n【這次判斷遺漏了什麼】'+result.feedback+'\n\n【風險後果】未核對就採用這項判斷，可能讓隊伍暴露在「'+q.kind+'」中。已扣除 10 點體力，剩餘 '+Math.ceil(state.energy)+' 點。\n\n【再次思考】回到我剛剛提到的時間、位置、證據來源及環境變化。你可以重試，但只有答對才能解鎖完整提示。',
- null,p.sprite);
- choices([{text:'重新比較三個選項（再答錯仍扣 10 點）',action:()=>npcRiskQuestion(id)},{text:'先離開，尋找其他證據',action:closeTalk}]);
+ };
+ afterDiscovery('npc-'+id,resume);
 }
-function riskEventStart(id){
- const ev=D.riskEvents[id];if(!ev)return;
- sound.setTrack('danger');
- if(state.riskEventCleared?.includes(id)){
-  say('✓ 已安全脫離｜'+ev.title,ev.success+'\n\n【回顧】'+ev.lesson);
-  choices([{text:'保留撤退路線，繼續主線探索',action:closeTalk}]);return;
- }
- if(!state.riskEventProgress)state.riskEventProgress={};
- // 每次自願進入挑戰皆從第一階段開始；錯誤作答亦重置為第一階段。
- state.riskEventProgress[id]=0;state.activeRiskEvent=id;state.riskSelections[id]=[];
- say('⚠ 風險事件｜'+ev.title,ev.intro+'\n\n這不是單選題。每一階段需從五項措施中找出相互配合的正確條件，少選或誤選迷思都會造成失敗；失敗扣 10 體力並重闖本事件。');
- choices([{text:'進入第一階段 · 複選安全條件',action:()=>riskEventSelect(id)},{text:'判斷尚未充分，先退回安全區查證',action:closeTalk}]);
-}
-function riskEventSelect(id){
- const ev=D.riskEvents[id],entry=E.riskEventStep(state,id);
- if(!entry){riskEventStart(id);return;}
- const {index,step,total}=entry;
- say('⚠ '+ev.title+'｜第 '+(index+1)+' / '+total+' 階段',ev.intro+'\n\n'+step.prompt+'\n\n注意：可能有不只一項必選條件，外表合理的答案也可能是災防迷思。',null);
- state.activeRiskEvent=id;const chosen=new Set(state.riskSelections[id]||[]),holder=$('choices');holder.replaceChildren();
- const info=document.createElement('p');info.className='risk-selection-info';info.setAttribute('role','status');holder.append(info);
- const count=()=>{info.textContent='已選 '+chosen.size+' 項｜請選出所有必要且正確的措施，再提交判斷。'};
- for(const opt of E.order(state,step.options,'risk-event-'+id+'-'+index)){
-  const button=document.createElement('button');button.type='button';button.className='choice risk-choice';
-  button.setAttribute('aria-pressed',String(chosen.has(opt.id)));button.textContent=(chosen.has(opt.id)?'☑ ':'□ ')+opt.text;
-  button.onclick=()=>{
-   if(chosen.has(opt.id)){chosen.delete(opt.id);button.setAttribute('aria-pressed','false');button.textContent='□ '+opt.text;}
-   else {chosen.add(opt.id);button.setAttribute('aria-pressed','true');button.textContent='☑ '+opt.text;}
-   state.riskSelections[id]=[...chosen];commit.disabled=!chosen.size;count();
-  };holder.append(button);
- }
- const commit=document.createElement('button');commit.type='button';commit.className='primary risk-commit';commit.textContent='提交這組安全條件';commit.disabled=!chosen.size;
- commit.onclick=()=>{commit.disabled=true;riskEventCommit(id,[...chosen]);};holder.append(commit);
- const back=document.createElement('button');back.type='button';back.className='choice';back.textContent='暫停挑戰，安全撤回地圖';back.onclick=closeTalk;holder.append(back);count();
-}
-function riskEventCommit(id,chosen){
- const ev=D.riskEvents[id],result=E.resolveRiskEvent(state,id,chosen);state.riskSelections[id]=[];hud();
- if(result.status==='invalid'){riskEventSelect(id);return;}
- if(result.status==='survived'||result.status==='already'){state.activeRiskEvent=null;
-  sound.setTrack(state.scene);
-  say('✓ 安全脫離｜'+ev.title,(result.success||ev.success)+'\n\n【通過的理由】'+(result.why||[]).join('；')+'\n\n【回到日常】'+(result.lesson||ev.lesson)+'\n\n你已安全離開本風險事件，並將經驗加入證據筆記。');
-  choices([{text:'✓ 平安離開現場，回到探索',action:closeTalk}]);return;
- }
- if(result.status==='next'){
-  say('第一階段通過｜條件完整','你選取的這組條件能同時成立。\n\n【理由】'+result.why.join('；')+'\n\n下一階段必須再選出能真正執行安全撤離的行動組合。');
-  choices([{text:'前往第 '+(result.index+1)+' 階段',action:()=>riskEventSelect(id)},{text:'暫停事件，安全退出',action:closeTalk}]);return;
- }
- sound.setTrack('danger');
- if(state.energy<=0){finish('stop');return;}
- say('⚠ 危險決策｜此事件未通過', '【失敗原因】\n'+result.flaws.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n\n【後果】體力 -10，剩餘 '+Math.ceil(state.energy)+'。\n\n事件將從第一階段重新開始。你可以重新比較所有必要條件，不能以單一看似正確的措施取代整體風險管理。');
- choices([{text:'重新闖關｜從第一階段再試一次',action:()=>riskEventSelect(id)},{text:'先撤回安全位置，重新整理資訊',action:closeTalk}]);
-}
-function interact(entity){if(screen!=='game'||state.ending||dialogueOpen)return;const n=entity||nearest();if(!n)return;sound.stopVoice();if(n.type==='npc'){npcRiskStart(n.id);return;}
-if(D.riskEvents&&D.riskEvents[n.id]){riskEventStart(n.id);return;}
+const objectObservations={
+ quake:'值日記錄上的時間停在16:18，旁邊留了一小段沒有寫完的句子。',
+ fire:'平面圖標了兩座樓梯，旁邊的手寫時間不一樣。',
+ barrier:'鐵鍊和封條仍在原位。地圖上另有一個箭頭。',
+ flood:'紀錄板上幾道水線的時間不同，山徑仍在溪岸外。',
+ ridge:'岔路的指示牌在霧中只剩下一半輪廓。',
+ cave:'洞口的水痕比白石上的舊痕更高，你仍在警戒線外。'
+};
+function inspectObject(n){afterDiscovery('object-'+n.id,()=>{
+ say(n.name,objectObservations[n.id]);choices([{text:'收起觀察紀錄',action:closeTalk}]);
+});}
+function interact(entity){if(screen!=='game'||state.ending||dialogueOpen)return;const n=entity||nearest();if(!n)return;sound.stopVoice();if(n.type==='npc'){npcTalk(n.id);return;}
+if(objectObservations[n.id]){inspectObject(n);return;}
 switch(n.id){
-case 'board':investigate(state.scene==='station'?'sea':'school');if(state.scene==='station'){say('結案紀錄','完整資訊讓救援更有效率。請向江岑隊長回報。');choices([{text:'回到救援站',action:closeTalk}]);}break;
-case 'marker':investigate('mountain');break;case 'bag':investigate('sea');break;
+case 'board':if(state.scene==='station'){say('結案紀錄','完整資訊讓救援更有效率。請向江岑隊長回報。');choices([{text:'回到救援站',action:closeTalk}]);}else afterDiscovery('object-board',()=>investigate('school'));break;
+case 'marker':afterDiscovery('object-marker',()=>investigate('mountain'));break;case 'bag':afterDiscovery('object-bag',()=>investigate('sea'));break;
 case 'gate':case 'trail':{const next=state.scene==='school'?'mountain':'sea';say(n.name,state.clues.includes(state.scene)?'資訊已確認，可以沿著開放步道前進。':'你的筆記裡還有未核對的說法。要先往前，還是回頭補上推論缺口？');choices([{text:'前往'+D.scenes[next].name,action:()=>enterScene(next)},{text:'留下來完成調查',action:closeTalk}]);break;}
-case 'barrier':riskEventStart('barrier');break;
-case 'ridge':riskEventStart('ridge');break;
-case 'cave':riskEventStart('cave');break;
 case 'radio':say('救援無線電',D.people.volunteer.text,D.people.volunteer.voice,16);choices([{text:'以現有資料通報，區分已知與待確認，再撤至救援站',action:()=>{E.rescue(state);enterScene('station');}},{text:'回到安全步道整理資訊',action:closeTalk}]);break;
 case 'aid':state.energy=Math.min(100,state.energy+20);say('急救箱','你在救援人員協助下休息並補充保暖物資，回復 20 體力。');choices([{text:'回到救援站',action:closeTalk}]);hud();break;
 case 'report':say('結案紀錄','請向江岑隊長回報，確認所有人安全後完成冒險。');choices([{text:'回到探索',action:closeTalk}]);break;
@@ -194,7 +138,7 @@ for(const b of document.querySelectorAll('[data-move]')){const k={up:'w',left:'a
 $('world').onpointerdown=e=>{if(screen!=='game'||dialogueOpen||$('modal').open)return;e.preventDefault();$('world').focus({preventScroll:true});const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*960,y=(e.clientY-r.top)/r.height*540;const n=getEntities().filter(n=>Math.abs(n.x-x)<(n.type==='object'?propSpecs[n.art][1]*.43:45)&&y>=n.y-(n.type==='object'?propSpecs[n.art][1]:110)&&y<=n.y+20).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];if(n&&Math.hypot(player.x-n.x,player.y-n.y)<85){interact(n);return;}autoEntity=n||null;path=routeTo(n?n.x:x,n?n.y:Math.max(300,Math.min(500,y)));};
 function openModal(title,html){keys.clear();path=[];autoEntity=null;$('modal-title').textContent=title;$('modal-body').innerHTML=html;$('modal').classList.toggle('rank-dialog',title==='山海通關排行榜');if(!$('modal').open)$('modal').showModal();}
 $('close-modal').onclick=()=>$('modal').close();
-$('help').onclick=()=>{openModal('冒險操作手冊','<div class="help-grid"><div><h3>探索與操作</h3><ul><li>WASD / 方向鍵：持續按住移動。</li><li>E / 地圖下方「互動」：靠近人物或實體物件後使用。</li><li>空白鍵 / 技能按鈕：本場景使用一次角色技能。</li><li>滑鼠 / 觸控：點地面自動走路；點人物或物件會走近並互動。</li><li>手機可按住地圖下方方向鍵。</li><li>對話時暫停移動，按行動選項繼續。</li></ul><h3>聲音與配音</h3><p>按「選擇同行角色」解鎖聲音。上方可獨立靜音音樂與配音。角色、NPC、旁白使用隨附的繁體中文合成語音，按「重播」可再聽一次。配音時音樂自動降低。</p><div class="settings"><label>音樂音量 <input id="bgm-volume" aria-label="音樂音量" type="range" min="0" max="1" step=".05" value="'+sound.volume+'"></label><label>配音音量 <input id="voice-volume" aria-label="配音音量" type="range" min="0" max="1" step=".05" value="'+sound.voiceVolume+'"></label><button id="test-audio">播放音樂／配音測試</button></div></div><div><h3>主線與結局</h3><details><summary>推理方法</summary><p>把物件記錄與目擊者說法放在一起：先查時間與來源，再提出假設，最後選出能同時支持假設的證據。選錯時可回到筆記查證；資訊不足仍可先通報。</p></details><h3>NPC 風險推理挑戰</h3><p>10 位 NPC 都有根據證詞設計的自然或人為風險題。NPC 證詞提高了時間差、證據可靠度及混淆概念的辨識難度。先閱讀人物說法，再選出合理推論。答對才解鎖 NPC 的完整提示與證詞；答錯會明確說出遺漏的證據與風險後果，扣除 10 點體力，可以重新查證再挑戰。答對過的 NPC 可再次查看提示，不會重複扣分。</p><p>主線還有三段『物件觀察＋證據假設』推理，需先取得相關 NPC 的正確證詞，兩者成立才能採集線索。NPC 題目與主線推理分開記錄；排行榜推理正確度目前以三段主線首次提交的結果計算，不會因 NPC 題目答對而直接加分。另新增六個「風險事件關卡」：校園地震、實驗室火警、施工圍籬、山稜雷雨、溪水暴漲及漲潮海蝕洞。每個事件分兩階段，每階段需要從五個選項中複選所有必要的安全行動／條件，不能選到迷思；漏選或誤選均扣10體力，並從該事件第一階段重新挑戰；兩階段完成才算平安脫離。事件可先安全退出、補足觀察後再挑戰。遇到真實危險應先求援撤離，無須為遊戲分數冒險。</p><h3>計時與排行榜</h3><p>進入校園開始計時，包含閱讀、教學、背景分頁時間，到結局停止。成功、普通及失敗／中止分榜，各自先比較三段主線首次推理正確度，再比較線索數，兩者同分先比較完美成就級別，再看時間。失敗／中止榜為安全教育反思紀錄，不與成功通關名次混合。到達結局即自動保存；共用榜失敗可重新送出。本機榜只在這個瀏覽器；Supabase 可連線時可用共用榜。</p><h3>探索建議</h3><p>觀察物件、找人交談，也可以自行嘗試不同選擇。想要幫助時再展開任務欄的提示；結局會回顧這次旅程的安全知識。</p></div></div>');
+$('help').onclick=()=>{openModal('冒險操作手冊','<div class="help-grid"><div><h3>探索與操作</h3><ul><li>WASD / 方向鍵：持續按住移動。</li><li>E / 地圖下方「互動」：靠近人物或實體物件後使用。</li><li>空白鍵 / 技能按鈕：本場景使用一次角色技能。</li><li>滑鼠 / 觸控：點地面自動走路；點人物或物件會走近並互動。</li><li>手機可按住地圖下方方向鍵。</li><li>對話時暫停移動，按行動選項繼續。</li></ul><h3>聲音與配音</h3><p>按「選擇同行角色」解鎖聲音。上方可獨立靜音音樂與配音。角色、NPC、旁白使用隨附的繁體中文合成語音，按「重播」可再聽一次。配音時音樂自動降低。</p><div class="settings"><label>音樂音量 <input id="bgm-volume" aria-label="音樂音量" type="range" min="0" max="1" step=".05" value="'+sound.volume+'"></label><label>配音音量 <input id="voice-volume" aria-label="配音音量" type="range" min="0" max="1" step=".05" value="'+sound.voiceVolume+'"></label><button id="test-audio">播放音樂／配音測試</button></div></div><div><h3>主線與結局</h3><details><summary>推理方法</summary><p>把物件記錄與目擊者說法放在一起：先查時間與來源，再提出假設，最後選出能同時支持假設的證據。選錯時可回到筆記查證；資訊不足仍可先通報。</p></details><h3>隨機支線異聞</h3><p>探索校園、山徑與海岸時，第一次或第二次發現不同證據來源將觸發一段隨機異聞。每區最多一次；可接下情境推演，也可直接封存，不會阻礙主線。接受後只能提交一次行動，不論結果都會結束事件；不適切的判斷扣除10體力。每次冒險的情境和行動順序都會重新抽取。既有NPC證詞不需作答即可取得，主線仍須交叉查證。</p><p>支線不直接增加排行榜推理正確度或線索數，也不會因封存而扣體力；完整探索及一次做出妥善判斷可能獲得隱藏成就。真實危險優先撤離與通報，支線只是模擬過往事件，不是必須冒險的任務。</p><h3>計時與排行榜</h3><p>進入校園開始計時，包含閱讀、教學、背景分頁時間，到結局停止。成功、普通及失敗／中止分榜，各自先比較三段主線首次推理正確度，再比較線索數，兩者同分先比較完美成就級別，再看時間。失敗／中止榜為安全教育反思紀錄，不與成功通關名次混合。到達結局即自動保存；共用榜失敗可重新送出。本機榜只在這個瀏覽器；Supabase 可連線時可用共用榜。</p><h3>探索建議</h3><p>觀察物件、找人交談，也可以自行嘗試不同選擇。想要幫助時再展開任務欄的提示；結局會回顧這次旅程的安全知識。</p></div></div>');
 $('bgm-volume').oninput=e=>{sound.volume=Number(e.target.value);sound.duck(!sound.voice.paused);};$('voice-volume').oninput=e=>{sound.voiceVolume=Number(e.target.value);sound.voice.volume=sound.voiceVolume;};$('test-audio').onclick=()=>{sound.musicOn=true;$('music').textContent='♫ 音樂開';$('music').setAttribute('aria-pressed','true');sound.voiceOn=true;$('voice').textContent='配音開';$('voice').setAttribute('aria-pressed','true');sound.unlock();sound.speak('teacher');};};
 let rankViewOverride=null;
 // 手機瀏覽器若啟用「電腦版網站」，CSS viewport 可能被虛擬放大至 980px，
